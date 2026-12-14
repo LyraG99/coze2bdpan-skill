@@ -6,7 +6,7 @@
 
 从网盘接收前，先安装官方 [baidu-drive 技能](https://github.com/baidu-netdisk/bdpan-storage/tree/main/skills/baidu-drive) 1.7.8 或更新版本，以及官方 `bdpan` CLI 3.9.0 或更新版本。本地 ZIP 校验、安装、离线回放和 `--downloaded-zip` 接收不需要网盘。
 
-1. 如果缺少技能，按宿主流程从官方仓库安装 `skills/baidu-drive`。读取其中的 `SKILL.md` 和 `VERSION`，版本不足时按官方更新流程处理。
+1. 如果缺少技能，用当前 AI 工具安装技能的方式，从官方仓库安装 `skills/baidu-drive`。读取其中的 `SKILL.md` 和 `VERSION`，版本不足时按官方更新流程处理。
 2. 执行 `bdpan version --no-check-update`。如果 PATH 找不到命令，检查 `~/.local/bin/bdpan`。按官方技能说明用 `scripts/install.sh` 安装缺少的 CLI，或按官方更新流程处理旧版。完成后重新核对版本。
 3. 按官方技能的授权流程接入用户自己的百度网盘。需要网页授权时，由用户在浏览器完成。凭据由 CLI 管理。
 
@@ -19,7 +19,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 的完
 python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<普通网盘分享链接>" ./received.zip --expected-hash "<完整包 SHA-256>"
 ~~~
 
-目标为 Claude Code 时用 `--install-targets claude`，其他宿主可用 `--skills-dir`。省略安装目标只下载并核验。默认按完整哈希命名，保存到当前工作目录的 `out/`；在工具目录内执行时改存 `~/.bdpan-skill-installer/downloads/`。
+目标为 Claude Code 时用 `--install-targets claude`，其他 AI 工具用 `--skills-dir`。省略安装目标只下载并核验。默认按完整哈希命名，保存到当前工作目录的 `out/`；在工具目录内执行时改存 `~/.bdpan-skill-installer/downloads/`。
 
 网盘必须分享单个 ZIP。手动分享可使用普通文件名，工具仍会验证实际包哈希。下载可能在用户网盘中产生转存，请汇报返回的路径。若命令返回 `owned_version`，说明发布者已按相同文件 ID 验证自己的网盘文件。提取码单独提供时用 `--share-code`。接收方在同一台设备上为另一个账号授权了 bdpan 配置时，可加 `--bdpan-config "<配置路径>"`。要求必须走网盘转存时加 `--require-transfer`，并指定一个尚未存在的本地 ZIP 路径。
 
@@ -70,15 +70,15 @@ Codex 使用 `~/.agents/skills`，Claude Code 使用 `~/.claude/skills`。只有
 
 `review` 或 `legacy` 包默认停在复核阶段。用户已处理相应问题并希望安装时才使用 `--allow-review`。Python 语法失败需要拿到修正后的包。安装只复制已校验的清单内容，不执行包内脚本。
 
-其他 Agent 可以读取可信包的 `SKILL.md`，或导出到宿主的 Skills 父目录：
+其他 Agent 可以读取可信包的 `SKILL.md`，或导出到该 AI 工具的 Skills 父目录：
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/install.py" export "<ZIP 或目录>" --skills-dir "<宿主的 Skill 父目录>"
+python3 "<bdpan-skill-installer 目录>/scripts/install.py" export "<ZIP 或目录>" --skills-dir "<该 AI 工具的 Skills 父目录>"
 ~~~
 
 ### 为手动导入生成 ZIP
 
-宿主提供 Agent Skills 的 ZIP 导入功能时，生成以 Skill 名称为顶层目录的单包，导入或解压时保留这个目录：
+AI 工具提供 Skill 的 ZIP 导入功能时，生成以 Skill 名称为顶层目录的单包，导入或解压时保留这个目录：
 
 ~~~bash
 python3 "<bdpan-skill-installer 目录>/scripts/install.py" export-zip "<已就绪的 ZIP 或目录>" ./skill-for-import.zip --expected-hash "<完整包 SHA-256>"
@@ -96,7 +96,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/replay.py" run "<ZIP 或已安�
   --input-file "<输入 JSON>" --run-local-code
 ~~~
 
-`complete` 时读取 `result`。`awaiting_agent` 时按 `request` 由宿主处理模型、插件或工具节点（插件节点声明了 `mcp_server`、`mcp_tool` 时用对应的 MCP 工具），把实际结果写入 `invocation.continuation.outputs[request.node_id]`，将更新后的整个 `invocation` 保存成 JSON 再运行。没有所需能力时把待处理节点告诉用户。
+`complete` 时读取 `result`。`awaiting_agent` 时按 `request` 由运行 Skill 的 AI 处理模型、插件或工具节点（插件节点声明了 `mcp_server`、`mcp_tool` 时用对应的 MCP 工具），把实际结果写入 `invocation.continuation.outputs[request.node_id]`，将更新后的整个 `invocation` 保存成 JSON 再运行。没有所需能力时把待处理节点告诉用户。
 
 ## 运行验收
 
@@ -113,4 +113,4 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" 
 python3 "<bdpan-skill-installer 目录>/scripts/replay.py" "<ZIP 或目录>" --cases "<用例 JSON>" --run-local-code
 ~~~
 
-用例中的 `agent_outputs` 是模型、插件等宿主节点的录制输出，回放时直接使用。需要凭据时，由用户在目标 Agent 或 MCP 服务中配置对应类型。汇报安装路径、需要补的配置、实际输出与预期差异。
+用例中的 `agent_outputs` 是模型、插件等需要 AI 完成的步骤的录制输出，回放时直接使用。需要凭据时，由用户在目标 Agent 或 MCP 服务中配置对应类型。汇报安装路径、需要补的配置、实际输出与预期差异。

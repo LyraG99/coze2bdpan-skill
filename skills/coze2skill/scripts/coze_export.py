@@ -546,7 +546,7 @@ def _node(raw: dict, credentials: list, warnings: list) -> dict:
         node['code'] = code if isinstance(code, str) else ''
         node['language'] = LANGUAGES.get(str(language), str(language).lower() if language not in (None, '') else 'unknown')
         if not node['code']:
-            warnings.append(f'代码节点「{node["name"]}」没有找到源码字段，转换后会交给宿主 AI 执行。')
+            warnings.append(f'代码节点「{node["name"]}」没有找到源码字段，转换后会交给运行 Skill 的 AI 执行。')
     elif kind == 'plugin':
         api = inputs.get('apiParam') if isinstance(inputs.get('apiParam'), list) else []
         if _literal(api, 'pluginID'):

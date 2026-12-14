@@ -1,7 +1,7 @@
 /**
  * 归一化层：把截获的原始工作流定义映射为转换器约定的中间 JSON。
  *
- * 中间 JSON schema（与 scripts/convert.py 的 read_intermediate 对齐）：
+ * 中间 JSON schema（与 skills/coze2skill/scripts/convert.py 的 read_intermediate 对齐）：
  *   source_workflow_id: string  源工作流 ID（必填）
  *   captured_at: string         抓取时间戳 ISO8601（必填）
  *   name: string                工作流名称
@@ -180,7 +180,7 @@
     if (studio && !sourceType) {
       if (!/^\d+$/.test(rawType)) throw new Error(`节点 ${id || '?'} 的画布类型格式变化`);
       sourceType = `coze_type_${rawType}`;
-      warnings.push(`节点 ${id}: 未识别的画布类型 ${rawType}，转换后交给宿主 AI 执行`);
+      warnings.push(`节点 ${id}: 未识别的画布类型 ${rawType}，转换后交给运行 Skill 的 AI 执行`);
     }
     const type = studio ? (TYPE_NAME_MAP[sourceType] || 'source_review') : canonicalType(rawType, warnings, id || '?');
     const node = {
@@ -401,7 +401,7 @@
     }
     const flowMode = studio ? candidate.flowMode ?? 0 : 0;
     if (FLOW_MODES.has(String(flowMode))) {
-      warnings.push(`这是${FLOW_MODES.get(String(flowMode))}，会话、图像等扣子专属能力转换后由宿主 AI 执行，请核对结果`);
+      warnings.push(`这是${FLOW_MODES.get(String(flowMode))}，会话、图像等扣子专属能力转换后由运行 Skill 的 AI 执行，请核对结果`);
     } else if (flowMode !== 0) {
       warnings.push(`未识别的画布模式 ${flowMode}，请核对转换结果`);
     }

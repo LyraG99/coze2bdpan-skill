@@ -391,7 +391,7 @@ def main() -> int:
     configure_cli_encoding()
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    portable = sub.add_parser('export-zip', help='为其他 Agent Skills 宿主导出带同名顶层目录的 ZIP')
+    portable = sub.add_parser('export-zip', help='为其他支持 Agent Skills 的 AI 工具导出带同名顶层目录的 ZIP')
     portable.add_argument('package', type=Path)
     portable.add_argument('output', type=Path)
     portable.add_argument('--expected-hash', help='分享者通过可信渠道提供的完整包 SHA-256')

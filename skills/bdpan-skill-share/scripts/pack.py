@@ -15,9 +15,8 @@ from pathlib import Path
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
-from convert import write_package
 from coze_bundle import (HASH_ALGORITHM, MAX_BYTES, MAX_FILES, PackageError, configure_cli_encoding, finish_package,
-                         read_package, safe_path, skill_name, work_directory)
+                         read_package, safe_path, skill_name, work_directory, write_package)
 from install import verify_package
 
 JUNK = {'.DS_Store', 'Thumbs.db', '__MACOSX', '__pycache__', '.git'}
@@ -78,7 +77,7 @@ def _strip_folder(payload: dict[str, bytes]) -> dict[str, bytes]:
         if prefix + 'SKILL.md' in payload:
             return {name[len(prefix):]: data for name, data in payload.items()}
     if any(name.rsplit('/', 1)[-1] == 'MANIFEST.yml' for name in payload):
-        raise PackageError('这是扣子平台导出的工作流压缩包，不是 Skill，请改用 convert.py 转换（方式一）')
+        raise PackageError('这是扣子平台导出的工作流压缩包，不是 Skill。请先用 coze2skill 技能转换，再上传转换出的 ZIP')
     raise PackageError('没有找到 SKILL.md。本地 Skill 的 SKILL.md 应位于压缩包根目录或唯一的顶层文件夹中')
 
 
@@ -143,6 +142,8 @@ def main() -> int:
     except (PackageError, OSError) as exc:
         print(json.dumps({'packed': False, 'error': str(exc)}, ensure_ascii=False, indent=2))
         return 1
+    result['next'] = ('打包只是中间步骤。逐条确认 possible_credentials 后，主动问用户分享有效期并上传到百度网盘；'
+                      '拿到 install_url 才算完成。')
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

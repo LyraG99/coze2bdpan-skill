@@ -12,20 +12,27 @@ from tempfile import TemporaryDirectory
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
-from baidu_drive import BaiduDrive, DriveError, DriveSetupRequired, downloaded_file, skill_share_link
+from baidu_drive import (DRIVE_DIR, BaiduDrive, DriveError, DriveSetupRequired, add_drive_arguments, downloaded_file,
+                         drive_from_arguments, skill_share_link)
 from coze_bundle import TOOL_SOURCE, PackageError, configure_cli_encoding, read_package, write_archive
 from install import verify_package
 
 SHARE_DAYS = (0, 1, 7, 30)
 
 
-def install_step(skill: str) -> str:
+def install_step(*skills: str) -> str:
     """First step of every copyable prompt; the extension's prompts.js uses the same wording."""
+    if len(skills) == 1:
+        heading = f'1. 如果还没有安装 {skills[0]} 技能，先从 git 仓库安装，安装后删除临时目录：'
+    else:
+        heading = f'1. 如果还没有安装 {"、".join(skills)} 技能，先从 git 仓库安装缺少的，安装后删除临时目录：'
     return '\n'.join([
-        f'1. 如果还没有安装 {skill} 技能，先从 git 仓库安装，安装后删除临时目录：',
+        heading,
         f'   git clone --depth 1 {TOOL_SOURCE} "<临时目录>"',
-        f'   python3 "<临时目录>/skills/{skill}/scripts/install.py" install "<临时目录>/skills/{skill}" --targets claude',
-        '   Codex 用 --targets codex；Windows 用 py -3 代替 python3。',
+        *(f'   python3 "<临时目录>/skills/{skill}/scripts/install.py" install "<临时目录>/skills/{skill}" --targets claude'
+          for skill in skills),
+        '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。',
+        '   Windows 用 py -3 代替 python3。',
     ])
 
 
@@ -36,7 +43,8 @@ def install_prompt(name: str, install_url: str) -> str:
         f'安装链接是 {install_url}（请完整保留，不要改动）。',
         '',
         install_step('bdpan-skill-installer'),
-        '2. 按 bdpan-skill-installer 技能 SKILL.md 中「1. 从网盘链接安装」的步骤完成下载和安装，需要我确认的事项逐一问我。',
+        '2. 按 bdpan-skill-installer 技能 SKILL.md 中「1. 从网盘链接安装」的步骤，用其中的 receive.py 完成下载和安装，'
+        '不要直接用 bdpan 下载这个链接。需要我确认的事项逐一问我。',
         '3. 最后告诉我安装路径，以及运行前还需要准备的模型、工具或凭据。',
     ])
 
@@ -50,7 +58,7 @@ def upload_package(package: Path, drive: BaiduDrive, *, expected_hash: str | Non
     manifest, payload = read_package(package, report['package_hash'])
     name, digest = report['skill_name'], report['package_hash']
     filename = f'{name}-{digest}.zip'
-    remote = f'coze-migration/{filename}'
+    remote = f'{DRIVE_DIR}/{filename}'
     drive.require_authorization()
     drive.ensure_parent(remote)
     with TemporaryDirectory(prefix='coze-upload-') as temporary:
@@ -86,10 +94,10 @@ def main() -> int:
     parser.add_argument('--no-share', action='store_true', help='只上传，不创建分享链接')
     parser.add_argument('--allow-review', action='store_true', help='允许上传仍需复核的包')
     parser.add_argument('--skip-readback', action='store_true', help='跳过上传后的回读校验')
-    parser.add_argument('--bdpan-config', type=Path, help='使用指定的已授权 bdpan 配置')
+    add_drive_arguments(parser)
     args = parser.parse_args()
     try:
-        result = upload_package(args.package.expanduser(), BaiduDrive(config_path=args.bdpan_config),
+        result = upload_package(args.package.expanduser(), drive_from_arguments(args),
                                 expected_hash=args.expected_hash, share_days=None if args.no_share else args.share_days,
                                 allow_review=args.allow_review, readback=not args.skip_readback)
     except DriveSetupRequired as exc:

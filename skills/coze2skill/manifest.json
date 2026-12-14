@@ -1,0 +1,26 @@
+{
+  "compatible_agents": [
+    "claude-code",
+    "codex"
+  ],
+  "credential_values_included": false,
+  "generated_files": [
+    "SKILL.md",
+    "manifest.json",
+    "scripts/convert.py",
+    "scripts/coze_bundle.py",
+    "scripts/coze_export.py",
+    "scripts/install.py",
+    "scripts/replay.py",
+    "scripts/validate.py",
+    "scripts/workflow_runner.py"
+  ],
+  "hash_algorithm": "sha256-length-prefixed-v1",
+  "migration_status": "ready",
+  "package_hash": "8fddf1f4ffe73b1ee2ba28ecac6907940d3cfc27ccedce8ebf26a86ae38d8872",
+  "package_kind": "tool",
+  "release_version": "0.4.0",
+  "required_credentials": [],
+  "schema_version": "1.0",
+  "source": "coze"
+}

@@ -13,14 +13,12 @@ import sys
 import sysconfig
 import zipfile
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
 from coze_bundle import (HASH_ALGORITHM, MAX_BYTES, REVIEW_REPORT, SKILL_NAME, TOOL_ENTRIES, PackageError,
-                         configure_cli_encoding, finish_package, json_bytes, read_package, skill_name, work_directory,
-                         write_archive, write_once)
+                         configure_cli_encoding, finish_package, json_bytes, skill_name, work_directory, write_package)
 from coze_export import is_coze_export, read_coze_export
 from install import verify_package
 from replay import _cases
@@ -297,7 +295,7 @@ class Converter:
                 ast.parse(script)
                 tree = ast.parse(body)
             except SyntaxError as exc:
-                self.review.append(f'代码节点{label}的 Python 语法无法解析（第 {exc.lineno} 行），已改由宿主 AI 执行。')
+                self.review.append(f'代码节点{label}的 Python 语法无法解析（第 {exc.lineno} 行），已改由运行 Skill 的 AI 执行。')
             else:
                 imported = ({alias.name.split('.')[0] for item in ast.walk(tree)
                              if isinstance(item, ast.Import) for alias in item.names}
@@ -310,14 +308,14 @@ class Converter:
                 self.scripts[artifact] = script.encode('utf-8')
                 return {**result, 'artifact': artifact, 'runnable': True}
         elif language != 'python':
-            self.review.append(f'代码节点{label}使用 {language or "未知语言"}，将交给宿主 AI 执行，请核对结果。')
+            self.review.append(f'代码节点{label}使用 {language or "未知语言"}，将交给运行 Skill 的 AI 执行，请核对结果。')
         return {**result, 'code': source, 'runnable': False}
 
     def condition(self, node: dict, base: dict) -> dict:
         label = self._label(node)
         branches = (node.get('inputs') or {}).get('branches') if isinstance(node.get('inputs'), dict) else None
         if not isinstance(branches, list) or not branches:
-            self.review.append(f'条件节点{label}缺少可识别的分支配置，将交给宿主 AI 判断。')
+            self.review.append(f'条件节点{label}缺少可识别的分支配置，将交给运行 Skill 的 AI 判断。')
             return {**base, 'selector_branches': []}
         groups = []
         for index, branch in enumerate(branches, 1):
@@ -334,7 +332,7 @@ class Converter:
                 code = item.get('operator')
                 op = OPERATORS.get(code)
                 if op is None:
-                    self.review.append(f'条件节点{label}使用了未识别的运算符 {code}，将交给宿主 AI 判断。')
+                    self.review.append(f'条件节点{label}使用了未识别的运算符 {code}，将交给运行 Skill 的 AI 判断。')
                     op = f'coze_operator_{code}'
                 where = f'条件节点{label}第 {index} 个分支'
                 clause = {'op': op, 'left': self.binding((item.get('left') or {}).get('input'), where)}
@@ -373,11 +371,11 @@ class Converter:
                 result[key] = node[key]
         label = self._label(node)
         if kind == 'knowledge_retrieval':
-            self.review.append(f'知识库节点{label}的原文没有随中间 JSON 导出，宿主 AI 需要提供等价检索。')
+            self.review.append(f'知识库节点{label}的原文没有随中间 JSON 导出，运行 Skill 的 AI 需要提供等价检索。')
         elif kind == 'coze_sub_workflow':
-            self.review.append(f'子工作流节点{label}（{node.get("workflow_id", "?")}）没有随包，请先单独转换并由宿主 AI 调用。')
+            self.review.append(f'子工作流节点{label}（{node.get("workflow_id", "?")}）没有随包，请先单独转换并由运行 Skill 的 AI 调用。')
         else:
-            self.review.append(f'节点{label}的类型 {kind} 没有本地实现，将交给宿主 AI 按 config 执行，请核对。')
+            self.review.append(f'节点{label}的类型 {kind} 没有本地实现，将交给运行 Skill 的 AI 按 config 执行，请核对。')
         return result
 
     def convert_node(self, node: dict) -> tuple[dict, dict | None]:
@@ -493,7 +491,7 @@ def skill_markdown(name: str, description: str, contract: dict, review: list[str
         if node.get('runnable'):
             lines.append(f'   - 本地执行 [{node["artifact"]}]({node["artifact"]})，标准输入为输入对象。')
         if node.get('host_executed') or node['type'] == 'plugin' or (node['type'] == 'code' and not node.get('runnable')):
-            lines.append('   - 由宿主 AI 执行，具体配置见 workflow.json。')
+            lines.append('   - 由运行 Skill 的 AI 执行，具体配置见 workflow.json。')
         for branch_index, group in enumerate(node.get('selector_branches', []), 1):
             clauses = '；'.join(f'{_describe_binding(clause["left"], names)} {clause["op"]} '
                                f'{_describe_binding(clause["right"], names) if "right" in clause else ""}'.strip()
@@ -569,18 +567,6 @@ def build_package(data: dict, *, name: str | None = None, description: str | Non
     return manifest, payload, review
 
 
-def write_package(manifest: dict, payload: dict[str, bytes], name: str, out_dir: Path) -> Path:
-    out_dir = out_dir.expanduser().absolute()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    output = out_dir / f'{name}-{manifest["package_hash"]}.zip'
-    with TemporaryDirectory(prefix='.coze-convert-', dir=out_dir) as temporary:
-        candidate = Path(temporary) / 'skill.zip'
-        write_archive(candidate, payload)
-        read_package(candidate, manifest['package_hash'])
-        write_once(output, candidate)
-    return output
-
-
 def main() -> int:
     configure_cli_encoding()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -588,7 +574,7 @@ def main() -> int:
     parser.add_argument('--out-dir', type=Path, help='输出目录，默认 ./out')
     parser.add_argument('--name', help='Skill 名称（小写字母、数字和连字符），默认由工作流名称生成')
     parser.add_argument('--description', help='Skill 描述，默认按工作流名称生成')
-    parser.add_argument('--overrides', type=Path, help='补齐提示词、宿主说明或 MCP 映射的 JSON 文件')
+    parser.add_argument('--overrides', type=Path, help='补齐提示词、给 AI 的额外说明或 MCP 映射的 JSON 文件')
     parser.add_argument('--cases', type=Path, help='validate.py 生成的用例 JSON，第一条会作为包内示例')
     parser.add_argument('--accept-review', action='store_true', help='用户确认全部待复核事项后，生成可安装的 ready 包')
     args = parser.parse_args()
@@ -621,6 +607,8 @@ def main() -> int:
         'embedded_example': 'example' in contract,
         'ready_for_install': report['ready_for_install'],
         'scripts_compile_failures': report['scripts_compile_failures'],
+        'next': '这个 Skill 现在只在本机，别的 AI 和设备还装不上。请继续按 SKILL.md 验证，然后用 bdpan-skill-share '
+                '技能上传到用户的百度网盘（没装就先装）；主动问用户分享有效期，拿到 install_url 才算迁移完成。',
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0

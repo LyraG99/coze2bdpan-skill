@@ -15,7 +15,8 @@ from time import monotonic
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
 
-from baidu_drive import BaiduDrive, DriveError, DriveSetupRequired, downloaded_file, split_skill_share_link
+from baidu_drive import (DRIVE_DIR, LEGACY_DRIVE_DIRS, BaiduDrive, DriveError, DriveSetupRequired, add_drive_arguments,
+                         downloaded_file, drive_from_arguments, split_skill_share_link)
 from coze_bundle import MAX_BYTES, PackageError, SHA256, configure_cli_encoding, safe_path, work_directory
 from install import (export_package, export_skill_archive, install_package, parse_targets, plan_installation,
                      verify_package)
@@ -41,22 +42,27 @@ def _own_version(shared: dict, digest: str, drive: BaiduDrive) -> str | None:
     shared_id = shared.get('fs_id', shared.get('fsid'))
     if shared_id is None:
         return None
-    try:
-        candidates = drive.list_entries('coze-migration')
-    except DriveError:
-        candidates = []
-    remotes = [f'coze-migration/{filename}']
-    # Uploads before 0.3.0 used coze-migration/<snapshot SHA-256>/packages/<package SHA-256>/<filename>.
-    remotes += [f'coze-migration/{entry["server_filename"]}/packages/{digest}/{filename}' for entry in candidates
-                if isinstance(entry, dict) and entry.get('isdir') is True
-                and isinstance(entry.get('server_filename'), str) and SHA256.fullmatch(entry['server_filename'])]
-    for remote in remotes:
+    def same_file(remote: str) -> bool:
         try:
             item = drive.remote_file(remote)
         except DriveError:
-            continue
-        if item and str(item.get('fs_id', item.get('fsid'))) == str(shared_id):
-            return remote
+            return False
+        return bool(item) and str(item.get('fs_id', item.get('fsid'))) == str(shared_id)
+
+    for folder in (DRIVE_DIR, *LEGACY_DRIVE_DIRS):
+        if same_file(f'{folder}/{filename}'):
+            return f'{folder}/{filename}'
+    try:
+        candidates = drive.list_entries('coze-migration')
+    except DriveError:
+        return None
+    # Uploads before 0.3.0 used coze-migration/<snapshot SHA-256>/packages/<package SHA-256>/<filename>.
+    for entry in candidates:
+        if (isinstance(entry, dict) and entry.get('isdir') is True
+                and isinstance(entry.get('server_filename'), str) and SHA256.fullmatch(entry['server_filename'])):
+            remote = f'coze-migration/{entry["server_filename"]}/packages/{digest}/{filename}'
+            if same_file(remote):
+                return remote
     return None
 
 
@@ -129,7 +135,7 @@ def receive(url: str, output: Path | None, expected_hash: str | None, drive: Bai
     if link_hash and separator and SHA256.fullmatch(filename_hash) and filename_hash != digest:
         raise PackageError('分享文件名与安装链接版本不一致，请向分享者核对链接。')
     output.parent.mkdir(parents=True, exist_ok=True)
-    transfer_dir = f'coze-migration/inbox/{digest}'
+    transfer_dir = f'{DRIVE_DIR}/inbox/{digest}'
     with TemporaryDirectory(prefix='.coze-receive-', dir=output.parent) as temp:
         staging = Path(temp) / 'download'
         staging.mkdir()
@@ -144,8 +150,8 @@ def receive(url: str, output: Path | None, expected_hash: str | None, drive: Bai
                 raise DriveError('百度网盘拒绝转存自己的分享（13045）。请用接收方账号授权后重试。', 13045) from exc
             match = _own_version(shared, digest, drive)
             if match is None:
-                raise ShareDownloadUnavailable('百度网盘限制转存自己的分享。可用原 ZIP 校验，或由接收者账号下载。',
-                                               13045) from exc
+                raise ShareDownloadUnavailable(f'这是你自己分享的链接，百度网盘不允许转存，而且在「我的应用数据/bdpan/'
+                                               f'{DRIVE_DIR}/」里没有找到同一个文件。', 13045) from exc
             drive.download(match, staging / 'owned.zip')
             bdpan_output = {'owned_version': '/apps/bdpan/' + match}
         file = downloaded_file(staging, '.zip')
@@ -185,7 +191,7 @@ def main() -> int:
     parser.add_argument('url', help='发布者提供的安装链接，或百度网盘单文件分享链接')
     parser.add_argument('output', type=Path, nargs='?', help='本地接收路径，默认在 ./out 按完整包哈希命名')
     parser.add_argument('--share-code', help='分享者另外提供的提取码')
-    parser.add_argument('--bdpan-config', type=Path, help='使用指定的已授权 bdpan 配置')
+    add_drive_arguments(parser)
     parser.add_argument('--expected-hash', help='普通分享链接需要另行提供的完整包 SHA-256')
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--downloaded-zip', type=Path, help='用原分享链接校验已手动下载的 ZIP，不调用网盘 CLI')
@@ -229,7 +235,7 @@ def main() -> int:
         if args.downloaded_zip is not None:
             result = receive_local(args.url, args.downloaded_zip, args.expected_hash)
         else:
-            drive = BaiduDrive(config_path=args.bdpan_config)
+            drive = drive_from_arguments(args)
             result = receive(args.url, args.output, args.expected_hash, drive, args.share_code,
                              require_transfer=args.require_transfer)
     except (DriveSetupRequired, ShareDownloadUnavailable) as exc:

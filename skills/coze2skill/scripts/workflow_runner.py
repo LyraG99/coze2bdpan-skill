@@ -176,7 +176,7 @@ def host_request(node: dict, inputs: dict, results: dict) -> dict:
         request['user_prompt'] = render(node.get('user_prompt', ''), inputs)
         request['instruction'] = '按 system_prompt 和 user_prompt 完成这一步模型调用，返回符合 output_schema 的 JSON 对象。'
     elif kind == 'plugin':
-        request['instruction'] = '用宿主中与该扣子插件等价的工具，以 input 为参数调用，返回符合 output_schema 的 JSON 对象。'
+        request['instruction'] = '用你可以调用的、与该扣子插件等价的工具，以 input 为参数调用，返回符合 output_schema 的 JSON 对象。'
     elif kind == 'condition':
         branches = []
         for port, group in zip(ports(node), node.get('selector_branches') or []):
@@ -256,7 +256,7 @@ def run(command: dict) -> dict:
         elif node_id in provided:
             output = provided[node_id]
             if not isinstance(output, dict):
-                raise WorkflowError(f'节点 {node_id} 的宿主输出需要是 JSON 对象')
+                raise WorkflowError(f'节点 {node_id} 由 AI 返回的结果需要是 JSON 对象')
             if kind == 'condition':
                 if output.get('branch') not in ports(node):
                     raise WorkflowError(f'条件节点 {node_id} 需要返回 branch：{", ".join(ports(node))}')

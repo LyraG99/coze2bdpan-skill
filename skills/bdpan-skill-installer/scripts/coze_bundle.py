@@ -11,6 +11,7 @@ import sys
 import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from typing import BinaryIO
 
 MAX_FILES = 1000
@@ -18,7 +19,8 @@ MAX_BYTES = 50 * 1024 * 1024
 REQUIRED = {'SKILL.md', 'manifest.json'}
 TOOL_SOURCE = 'https://github.com/LyraG99/coze2bdpan-skill.git'
 TOOL_ROOT = Path(__file__).resolve().parents[1]
-TOOL_ENTRIES = {'coze2bdpan': 'scripts/convert.py', 'bdpan-skill-installer': 'scripts/receive.py',
+TOOL_ENTRIES = {'bdpan-skill-share': 'scripts/upload.py', 'bdpan-skill-installer': 'scripts/receive.py',
+                'coze2skill': 'scripts/convert.py', 'coze2bdpan': 'scripts/convert.py',
                 'coze2bdpan-skill': 'scripts/install.py', 'coze2cloudskill': 'scripts/install.py',
                 'coze-skill-installer': 'scripts/install.py', 'coze-to-skill': 'scripts/prepare.py'}
 TOOL_MANIFEST_REQUIRED = f'此工具包缺少 manifest.json，请从 {TOOL_SOURCE} 重新克隆后安装。'
@@ -107,6 +109,19 @@ def write_once(path: Path, candidate: Path) -> None:
             raise PackageError(f'产物已存在且内容不同: {path}') from exc
 
 
+def write_package(manifest: dict, payload: dict[str, bytes], name: str, out_dir: Path) -> Path:
+    """Write <name>-<package hash>.zip after reading the candidate back against its manifest."""
+    out_dir = out_dir.expanduser().absolute()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    output = out_dir / f'{name}-{manifest["package_hash"]}.zip'
+    with TemporaryDirectory(prefix='.skill-package-', dir=out_dir) as temporary:
+        candidate = Path(temporary) / 'skill.zip'
+        write_archive(candidate, payload)
+        read_package(candidate, manifest['package_hash'])
+        write_once(output, candidate)
+    return output
+
+
 def safe_path(relative: str) -> bool:
     """Check for canonical, portable relative paths."""
     if not isinstance(relative, str) or not relative or len(relative) > 240:
@@ -180,7 +195,7 @@ def _read_manifest(content: bytes) -> dict:
                                           or REVIEW_REPORT not in manifest['generated_files']):
         raise PackageError('复核证据字段必须指向包内复核报告')
     if 'embedded_child_skills' in manifest:
-        raise PackageError('不支持含随包子 Skill 的旧版包，请用 convert.py 重新转换')
+        raise PackageError('不支持含随包子 Skill 的旧版包，请用 coze2skill 技能重新转换')
     return manifest
 
 

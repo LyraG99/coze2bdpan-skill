@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
+import secrets
 import shutil
+import string
 import subprocess
+import time
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from coze_bundle import PackageError, SHA256
+from coze_bundle import TOOL_ROOT, PackageError, SHA256
 
 SKILL_VERSION_FRAGMENT = 'coze-skill-sha256='
 MIN_BDPAN_VERSION = (3, 9, 0)
+DRIVE_DIR = 'my-skills'
+LEGACY_DRIVE_DIRS = ('coze-migration',)
+AGENT_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
+SESSION_ID = re.compile(r'[0-9]{10}-[a-z0-9]{6}')
 
 
 class DriveError(PackageError):
@@ -70,29 +78,61 @@ def split_skill_share_link(value: str) -> tuple[str, str | None]:
 def migration_path(remote: str) -> str:
     """Validate an app-root relative path without accepting traversal or flag-shaped parts."""
     pieces = remote.split('/')
-    if (len(pieces) < 2 or pieces[0] != 'coze-migration'
+    if (len(pieces) < 2 or pieces[0] not in (DRIVE_DIR, *LEGACY_DRIVE_DIRS)
         or any(not piece or piece in {'.', '..'} or '\\' in piece for piece in pieces)):
-        raise DriveError('需要 coze-migration 下的版本路径')
+        raise DriveError(f'需要 {DRIVE_DIR} 下的版本路径')
     return remote
+
+
+def new_session_id() -> str:
+    """Use the baidu-drive Skill's session format: Unix seconds and six random lowercase letters or digits."""
+    return f'{int(time.time())}-' + ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(6))
+
+
+def tool_version() -> str | None:
+    """Read this tool's release version from its own manifest, if it was installed from a release."""
+    try:
+        version = json.loads((TOOL_ROOT / 'manifest.json').read_text(encoding='utf-8')).get('release_version')
+    except (OSError, ValueError, AttributeError):
+        return None
+    return version if isinstance(version, str) and version else None
 
 
 class BaiduDrive:
     """Wrap established bdpan commands; let the official Skill handle authorization."""
 
-    def __init__(self, executable: str = 'bdpan', *, config_path: Path | None = None) -> None:
-        """Select a CLI and optionally bind every operation to its explicit account config."""
+    def __init__(self, executable: str = 'bdpan', *, config_path: Path | None = None, agent_name: str | None = None,
+                 session_id: str | None = None) -> None:
+        """Select a CLI, optionally bind it to an account config, and label every call with its source."""
         self.executable = executable
         if executable == 'bdpan' and shutil.which(executable) is None:
             default_path = Path.home() / '.local' / 'bin' / 'bdpan'
             if default_path.is_file():
                 self.executable = str(default_path)
         self.config_path = config_path.expanduser().absolute() if config_path is not None else None
+        if agent_name is not None and not AGENT_NAME.fullmatch(agent_name):
+            raise DriveError('--agentname 只能包含字母、数字、点、下划线和连字符，最长 64 个字符')
+        if session_id is not None and not SESSION_ID.fullmatch(session_id):
+            raise DriveError('--session-id 格式应为 <10 位 Unix 秒>-<6 位小写字母或数字>')
+        self.session_id = session_id or new_session_id()
+        # Tracking flags only; they never change what bdpan does. The user's message text is not sent.
+        self.tracking = [f'--skill-name={TOOL_ROOT.name}', f'--session-id={self.session_id}']
+        version = tool_version()
+        if version:
+            self.tracking.append(f'--skill-version={version}')
+        if agent_name:
+            self.tracking.append(f'--agentname={agent_name}')
+
+    def command(self, operation: str, *args: str) -> list[str]:
+        """Build the argument list for one bdpan call."""
+        command = [self.executable, operation, *args, '--json', '--no-check-update', *self.tracking]
+        if self.config_path is not None:
+            command.extend(['--config-path', str(self.config_path)])
+        return command
 
     def _call(self, operation: str, *args: str, allow_unstructured_download: bool = False) -> dict:
         """Run a CLI action without a shell and use its service result to detect failure."""
-        command = [self.executable, operation, *args, '--json', '--no-check-update']
-        if self.config_path is not None:
-            command.extend(['--config-path', str(self.config_path)])
+        command = self.command(operation, *args)
         try:
             result = subprocess.run(command, capture_output=True, encoding='utf-8', timeout=300, check=False)
         except FileNotFoundError as exc:
@@ -212,7 +252,7 @@ class BaiduDrive:
     def share(self, remote: str, days: int) -> dict:
         """Request a share for the verified file and return the actual service link."""
         if days not in {0, 1, 7, 30} or not migration_path(remote).endswith('.zip'):
-            raise DriveError('分享需要迁移 ZIP 的单文件路径和支持的有效期')
+            raise DriveError('分享需要 Skill ZIP 的单文件路径和支持的有效期')
         reply = self._call('share', remote, '--period', str(days))
         data = reply.get('data', reply)
         if not isinstance(data, dict):
@@ -227,6 +267,17 @@ class BaiduDrive:
         if isinstance(data.get('expire_time'), (str, int)):
             result['expires_at'] = data['expire_time']
         return result
+
+
+def add_drive_arguments(parser: argparse.ArgumentParser) -> None:
+    """Options shared by every script that talks to Baidu Netdisk."""
+    parser.add_argument('--bdpan-config', type=Path, help='使用指定的已授权 bdpan 配置')
+    parser.add_argument('--agentname', help='当前 AI 工具名称，例如 claude-code、codex，透传给 bdpan 用于来源统计')
+    parser.add_argument('--session-id', help='同一对话复用的会话 ID，格式 <10 位 Unix 秒>-<6 位小写字母或数字>，省略时自动生成')
+
+
+def drive_from_arguments(args: argparse.Namespace) -> BaiduDrive:
+    return BaiduDrive(config_path=args.bdpan_config, agent_name=args.agentname, session_id=args.session_id)
 
 
 def downloaded_file(directory: Path, suffix: str) -> Path:

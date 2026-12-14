@@ -5,7 +5,7 @@ description: 从百度网盘安装链接下载、校验并安装 Skill，也用�
 
 # bdpan-skill-installer
 
-本工具把百度网盘上分享的 Skill 下载到本地：按链接里的 SHA-256 校验后安装，之后可以运行、更新、卸载。安装链接通常由 `coze2bdpan` 技能生成，但本工具不依赖它。
+本工具把百度网盘上分享的 Skill 下载到本地：按链接里的 SHA-256 校验后安装，之后可以运行、更新、卸载。安装链接通常由 `bdpan-skill-share` 技能生成，但本工具不依赖它。
 
 下文命令中的 `<bdpan-skill-installer 目录>` 是本 Skill 的安装路径。需要 Python 3.9+，只用标准库；Windows 用 `py -3` 代替 `python3`。请在用户的工作目录执行命令，下载的 ZIP 默认写到当前目录的 `out/`。
 
@@ -18,7 +18,7 @@ git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目�
 python3 "<临时目录>/skills/bdpan-skill-installer/scripts/install.py" install "<临时目录>/skills/bdpan-skill-installer" --targets claude
 ~~~
 
-确认输出中 `package_kind` 为 tool。Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他宿主用 `export --skills-dir "<Skills 父目录>"`。更新已安装的旧版本时加 `--overwrite`。汇报 `release_version` 和安装路径。
+确认输出中 `package_kind` 为 tool。Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具（例如 WorkBuddy）把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`。更新已安装的旧版本时加 `--overwrite`。汇报 `release_version` 和安装路径。
 
 卸载本工具：
 
@@ -37,8 +37,12 @@ python3 "<bdpan-skill-installer 目录>/scripts/install.py" uninstall bdpan-skil
 收到 `install_url` 时，先按「前置依赖」确认网盘工具可用，然后执行：
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 完整值>" --install-targets claude
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 完整值>" --install-targets claude --agentname "<当前 AI 工具名称>"
 ~~~
+
+Codex 用 `--install-targets codex`；其他 AI 工具用 `--skills-dir "<该工具的 Skills 目录>"`。`--agentname` 填当前 AI 工具的名称（例如 `claude-code`、`codex`、`workbuddy`），只用于网盘侧统计调用来源；同一对话里已有 baidu-drive 技能使用的会话 ID 时，用 `--session-id` 传入同一个值，没有就省略。
+
+**必须用 `receive.py` 下载，不要直接用 `bdpan download` 或 baidu-drive 技能下载安装链接。** `receive.py` 会核对文件是否和分享时完全一致。如果链接是用户自己分享的，百度网盘不允许转存自己的分享（错误码 13045）；`receive.py` 会识别这种情况，改为直接读取用户网盘「我的应用数据/bdpan/my-skills/」里的原文件，不需要用户做任何事。
 
 工具按链接中的 SHA-256 校验后安装。向用户汇报 `installed` 或 `unchanged` 的路径，以及 `run_requirements` 中需要的模型、工具和凭据；哈希和校验细节不必展开。
 
