@@ -1,0 +1,25 @@
+{
+  "compatible_agents": [
+    "claude-code",
+    "codex"
+  ],
+  "credential_values_included": false,
+  "generated_files": [
+    "SKILL.md",
+    "manifest.json",
+    "references/advanced.md",
+    "scripts/baidu_drive.py",
+    "scripts/coze_bundle.py",
+    "scripts/install.py",
+    "scripts/receive.py",
+    "scripts/replay.py"
+  ],
+  "hash_algorithm": "sha256-length-prefixed-v1",
+  "migration_status": "ready",
+  "package_hash": "895a131efeaf1d3319f6d4a9f2bfe28f5f0df48426ec4efb237f9fbf48e2137e",
+  "package_kind": "tool",
+  "release_version": "0.3.0",
+  "required_credentials": [],
+  "schema_version": "1.0",
+  "source": "coze"
+}

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>扣子工作流迁移助手</title>
+<style>
+  :root {
+    --brand: #5b4bf5; --brand-end: #06a7ff; --text: #1f2329; --muted: #8a8f99; --line: #e6e8ef;
+    --bg: #f5f6fa; --ok: #12a150; --warn: #d97706; --error: #e5484d;
+    --gradient: linear-gradient(135deg, var(--brand), var(--brand-end));
+  }
+  * { box-sizing: border-box; }
+  body { width: 360px; margin: 0; background: var(--bg); color: var(--text);
+         font: 13px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px; background: var(--gradient); color: #fff; }
+  header img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+  header .title { flex: 1; min-width: 0; }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+  header p { margin: 0; font-size: 11.5px; opacity: .88; }
+  .header-btn { flex: none; width: auto; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .45);
+                border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; font-size: 12px; }
+  .header-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .28); border-color: #fff; color: #fff; }
+  main { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+          box-shadow: 0 1px 2px rgba(31, 35, 41, .04); }
+  .card.alert { border-color: #f8c9cb; background: #fff6f6; color: var(--error); }
+  .status { display: flex; gap: 9px; align-items: flex-start; }
+  .dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--muted); }
+  .status.loading .dot { background: var(--brand); animation: pulse 1.2s ease-in-out infinite; }
+  .status.ok .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(18, 161, 80, .15); }
+  .status.warn .dot { background: var(--warn); }
+  .status.error .dot { background: var(--error); }
+  .status .body { flex: 1; min-width: 0; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  select { width: 100%; margin-top: 10px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px;
+           background: #fafbfd; color: var(--text); font: inherit; }
+  .actions { display: grid; gap: 8px; }
+  button { width: 100%; padding: 9px 0; border: 1px solid var(--line); border-radius: 9px; background: #fff;
+           color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, color .15s, filter .15s; }
+  button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
+  button.primary { border: 0; background: var(--gradient); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.07); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .hint { font-size: 12px; }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .error { color: var(--error); }
+  .muted { color: var(--muted); }
+  textarea { width: 100%; height: 170px; margin-top: 8px; padding: 6px 8px; border: 1px solid var(--line);
+             border-radius: 8px; background: #fafbfd; font: 12px/1.45 ui-monospace, Menlo, monospace;
+             resize: vertical; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  code { padding: 0 4px; border-radius: 4px; background: #f1f2f6; font-size: 12px; word-break: break-all; }
+  footer { padding: 0 14px 12px; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div class="title">
+      <h1>扣子工作流迁移助手</h1>
+      <p>导出工作流 · AI 迁移到百度网盘</p>
+    </div>
+    <button id="btn-reload" class="header-btn" title="重新加载扣子编辑器页面，并重新识别工作流" disabled>↻ 刷新页面</button>
+  </header>
+
+  <main>
+    <div id="banner"></div>
+    <div id="status-list" class="card"></div>
+
+    <div class="card actions">
+      <button id="btn-prompt" class="primary" disabled>生成 AI 指令</button>
+      <button id="btn-export" disabled>仅导出 JSON</button>
+      <div class="hint muted">生成 AI 指令时会同时下载中间 JSON，把两者一起发给 AI 即可。</div>
+    </div>
+
+    <div id="result" class="card" hidden></div>
+  </main>
+
+  <footer>
+    <span id="version"></span> · 导出前会过滤识别到的凭据，分享前请检查源码、提示词和参数。编辑器格式变化时会停止导出。
+  </footer>
+
+  <script src="prompts.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

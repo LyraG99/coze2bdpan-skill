@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "扣子工作流迁移助手 - Coze2Bdpan",
+  "short_name": "扣子迁移助手",
+  "version": "0.7.0",
+  "minimum_chrome_version": "111",
+  "description": "一键导出扣子（Coze）工作流并生成 AI 指令，由 AI 转换为 Skill 后上传到百度网盘。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "activeTab"
+  ],
+  "action": {
+    "default_title": "扣子工作流迁移助手",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.coze.cn/*",
+        "https://*.coze.com/*"
+      ],
+      "js": [
+        "normalize.js",
+        "interceptor.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.coze.cn/*",
+        "https://*.coze.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ]
+}
