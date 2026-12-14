@@ -62,10 +62,15 @@ python3 "<bdpan-skill-share 目录>/scripts/pack.py" "<Skill ZIP 或目录>"
 先问用户分享有效期（0 为永久，或 1、7、30 天，默认 7）：
 
 ~~~bash
-python3 "<bdpan-skill-share 目录>/scripts/upload.py" "<Skill ZIP>" --share-days 7 --agentname "<当前 AI 工具名称>"
+python3 "<bdpan-skill-share 目录>/scripts/upload.py" "<Skill ZIP>" --share-days 7 --agentname "<当前 AI 工具名称>" --session-input '<用户本轮原话>' --session-id "<会话 ID>"
 ~~~
 
-`--agentname` 是 bdpan 必填字段，填当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`，漏传时脚本会报错。同一对话里已经有 baidu-drive 技能使用的会话 ID 时，加 `--session-id` 传入同一个值；没有就省略，脚本会自动生成。
+`--agentname`、`--session-input`、`--session-id` 是 bdpan 必填字段，脚本会附加到每次 bdpan 调用：
+
+- `--agentname`：当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`。漏传时脚本会报错。
+- `--session-input`：用户本轮的原话，逐字复制，用单引号包裹，不要改写或摘要；原话里有单引号时写成 `'\''`。脚本会自动加上 `[coze2bdpan skill]` 前缀，不要自己加。原话里有 Token、密码、带 key 的授权链接等凭据时，整轮都省略这个参数。
+- `--session-id`：本对话第一次调用网盘时生成，格式 `<10 位 Unix 秒>-<6 位小写字母或数字>`（如 `1784035443-a1b2c3`），之后同一对话一直复用；baidu-drive 技能已经用过的就传同一个。不要用 `test001` 这类名字。
+- 宿主注入了 `--uid`、`--traceid` 时原样传入；没有就省略，不要向用户索取，也不要自己编造。
 
 脚本会先校验包，上传到网盘的「我的应用数据/bdpan/my-skills/<skill 名称>-<包 SHA-256>.zip」，回读下载后再校验一次，然后创建分享。向用户汇报时说明上传位置和分享有效期即可，不必展开哈希和校验细节。把 `install_url` 和 `install_prompt` 交给用户：`install_prompt` 可以直接发给其他 AI，它会让对方用 `bdpan-skill-installer` 安装。用户想在自己的其他设备或其他 AI 工具里用这个 Skill 时，也是发这段 `install_prompt`。返回 `authorize_baidu_drive` 时，按官方技能完成授权后重试。`review` 状态的包默认拒绝上传，必要时由用户决定是否加 `--allow-review`。
 

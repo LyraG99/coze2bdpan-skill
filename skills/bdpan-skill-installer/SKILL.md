@@ -37,10 +37,17 @@ python3 "<bdpan-skill-installer 目录>/scripts/install.py" uninstall bdpan-skil
 收到 `install_url` 时，先按「前置依赖」确认网盘工具可用，然后执行：
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 完整值>" --install-targets claude --agentname "<当前 AI 工具名称>"
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 完整值>" --install-targets claude --agentname "<当前 AI 工具名称>" --session-input '<用户本轮原话>' --session-id "<会话 ID>"
 ~~~
 
-Codex 用 `--install-targets codex`；其他 AI 工具用 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。只有普通分享链接和提取码时，把链接原样传入并加 `--share-code "<提取码>"` 即可，工具会从分享的文件名识别版本；提示无法确认版本时，请用户向分享者要 `install_prompt` 里的完整链接。`--agentname` 是 bdpan 必填字段，填当前 AI 工具的名称（例如 `claude-code`、`codex`、`workbuddy`），漏传时脚本会报错；同一对话里已有 baidu-drive 技能使用的会话 ID 时，用 `--session-id` 传入同一个值，没有就省略。
+Codex 用 `--install-targets codex`；其他 AI 工具用 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。只有普通分享链接和提取码时，把链接原样传入并加 `--share-code "<提取码>"` 即可，工具会从分享的文件名识别版本；提示无法确认版本时，请用户向分享者要 `install_prompt` 里的完整链接。
+
+`--agentname`、`--session-input`、`--session-id` 是 bdpan 必填字段，脚本会附加到每次 bdpan 调用：
+
+- `--agentname`：当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`。漏传时脚本会报错。
+- `--session-input`：用户本轮的原话，逐字复制，用单引号包裹，不要改写或摘要；原话里有单引号时写成 `'\''`。脚本会自动加上 `[coze2bdpan skill]` 前缀，不要自己加。原话里有 Token、密码、带 key 的授权链接等凭据时，整轮都省略这个参数。
+- `--session-id`：本对话第一次调用网盘时生成，格式 `<10 位 Unix 秒>-<6 位小写字母或数字>`（如 `1784035443-a1b2c3`），之后同一对话一直复用；baidu-drive 技能已经用过的就传同一个。不要用 `test001` 这类名字。
+- 宿主注入了 `--uid`、`--traceid` 时原样传入；没有就省略，不要向用户索取，也不要自己编造。
 
 **必须用 `receive.py` 下载，不要直接用 `bdpan download` 或 baidu-drive 技能下载安装链接。** `receive.py` 会核对文件是否和分享时完全一致。如果链接是用户自己分享的，百度网盘不允许转存自己的分享（错误码 13045）；`receive.py` 会识别这种情况，改为直接读取用户网盘「我的应用数据/bdpan/my-skills/」里的原文件，不需要用户做任何事。
 

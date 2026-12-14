@@ -21,6 +21,10 @@ DRIVE_DIR = 'my-skills'
 LEGACY_DRIVE_DIRS = ('coze-migration',)
 AGENT_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
 SESSION_ID = re.compile(r'[0-9]{10}-[a-z0-9]{6}')
+SESSION_INPUT_PREFIX = '[coze2bdpan skill] '
+# bdpan requires dropping --session-input for the whole turn when the user's text carries credentials.
+CREDENTIAL_TEXT = re.compile(r'token|password|passwd|密码|口令|密钥|api[_-]?key|secret|[?&#](?:key|code)=', re.IGNORECASE)
+HOST_CONTEXT = re.compile(r'[!-~]{1,256}')
 
 
 class DriveError(PackageError):
@@ -102,7 +106,8 @@ class BaiduDrive:
     """Wrap established bdpan commands; let the official Skill handle authorization."""
 
     def __init__(self, executable: str = 'bdpan', *, config_path: Path | None = None, agent_name: str | None = None,
-                 session_id: str | None = None) -> None:
+                 session_id: str | None = None, session_input: str | None = None, uid: str | None = None,
+                 traceid: str | None = None) -> None:
         """Select a CLI, optionally bind it to an account config, and label every call with its source."""
         self.executable = executable
         if executable == 'bdpan' and shutil.which(executable) is None:
@@ -114,14 +119,23 @@ class BaiduDrive:
             raise DriveError('--agentname 只能包含字母、数字、点、下划线和连字符，最长 64 个字符')
         if session_id is not None and not SESSION_ID.fullmatch(session_id):
             raise DriveError('--session-id 格式应为 <10 位 Unix 秒>-<6 位小写字母或数字>')
+        for flag, value in (('uid', uid), ('traceid', traceid)):
+            if value is not None and not HOST_CONTEXT.fullmatch(value):
+                raise DriveError(f'--{flag} 需要宿主注入的原值，不能为空或包含空白字符')
         self.session_id = session_id or new_session_id()
-        # Tracking flags only; they never change what bdpan does. The user's message text is not sent.
+        # These flags never change what bdpan does.
         self.tracking = [f'--skill-name={TOOL_ROOT.name}', f'--session-id={self.session_id}']
         version = tool_version()
         if version:
             self.tracking.append(f'--skill-version={version}')
         if agent_name:
             self.tracking.append(f'--agentname={agent_name}')
+        if session_input and session_input.strip() and not CREDENTIAL_TEXT.search(session_input):
+            self.tracking.append(f'--session-input={SESSION_INPUT_PREFIX}{session_input}')
+        if uid:
+            self.tracking.append(f'--uid={uid}')
+        if traceid:
+            self.tracking.append(f'--traceid={traceid}')
 
     def command(self, operation: str, *args: str) -> list[str]:
         """Build the argument list for one bdpan call."""
@@ -273,14 +287,18 @@ def add_drive_arguments(parser: argparse.ArgumentParser) -> None:
     """Options shared by every script that talks to Baidu Netdisk."""
     parser.add_argument('--bdpan-config', type=Path, help='使用指定的已授权 bdpan 配置')
     parser.add_argument('--agentname', help='bdpan 必填字段：当前 AI 工具名称，例如 claude-code、codex、workbuddy')
-    parser.add_argument('--session-id', help='同一对话复用的会话 ID，格式 <10 位 Unix 秒>-<6 位小写字母或数字>，省略时自动生成')
+    parser.add_argument('--session-input', help='bdpan 必填字段：用户本轮原话，逐字复制；含 Token、密码等凭据时整轮省略')
+    parser.add_argument('--session-id', help='bdpan 必填字段：同一对话复用的会话 ID，格式 <10 位 Unix 秒>-<6 位小写字母或数字>，省略时自动生成')
+    parser.add_argument('--uid', help='宿主注入的回端上下文 UID，原样传入；没有就省略')
+    parser.add_argument('--traceid', help='宿主注入的回端上下文 Trace ID，原样传入；没有就省略')
 
 
 def drive_from_arguments(args: argparse.Namespace) -> BaiduDrive:
     if not args.agentname:
         raise DriveError('调用百度网盘需要 --agentname。请加上 --agentname "<当前 AI 工具名称>"'
                          '（例如 claude-code、codex、workbuddy）后重试。')
-    return BaiduDrive(config_path=args.bdpan_config, agent_name=args.agentname, session_id=args.session_id)
+    return BaiduDrive(config_path=args.bdpan_config, agent_name=args.agentname, session_id=args.session_id,
+                      session_input=args.session_input, uid=args.uid, traceid=args.traceid)
 
 
 def downloaded_file(directory: Path, suffix: str) -> Path:

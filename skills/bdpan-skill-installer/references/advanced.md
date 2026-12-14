@@ -12,7 +12,7 @@
 
 ## 获取并校验
 
-完成前置检查和授权后，从用户的工作目录运行下列命令，用脚本的完整路径。分享者提供的安装链接 `install_url` 自带完整版本哈希，可能包含提取码，请保留整条链接。普通链接需搭配分享者通过可信渠道提供的完整哈希。凡是会访问网盘的 `receive.py` 命令都必须加 `--agentname "<当前 AI 工具名称>"`（bdpan 必填字段，例如 `claude-code`、`codex`、`workbuddy`），漏传时脚本会报错；只用 `--downloaded-zip` 校验本地 ZIP 时不需要。
+完成前置检查和授权后，从用户的工作目录运行下列命令，用脚本的完整路径。分享者提供的安装链接 `install_url` 自带完整版本哈希，可能包含提取码，请保留整条链接。普通链接需搭配分享者通过可信渠道提供的完整哈希。所有 `receive.py` 命令都要带上 bdpan 必填字段 `--agentname`、`--session-input`、`--session-id`（宿主注入时还有 `--uid`、`--traceid`），填法见 SKILL.md「1. 从网盘链接安装」；下面的示例只写出 `--agentname`，漏传它时脚本会报错。
 
 ~~~bash
 python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 的完整值>" --install-targets codex --agentname "<当前 AI 工具名称>"
@@ -26,7 +26,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<普通网盘分享
 如果还没有配置 baidu-drive，或命令提示 `use_downloaded_zip`，请用户在百度网盘客户端或网页按原链接下载 ZIP，把原链接和本地 ZIP 一起交给安装器。校验仍使用原链接里的版本哈希，普通链接另外加 `--expected-hash`。
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" --downloaded-zip "<本地 ZIP>" --install-targets codex
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" --downloaded-zip "<本地 ZIP>" --install-targets codex --agentname "<当前 AI 工具名称>"
 ~~~
 
 ### 运行收到的网盘链接
