@@ -12,11 +12,11 @@
 
 ## 获取并校验
 
-完成前置检查和授权后，从用户的工作目录运行下列命令，用脚本的完整路径。分享者提供的安装链接 `install_url` 自带完整版本哈希，可能包含提取码，请保留整条链接。普通链接需搭配分享者通过可信渠道提供的完整哈希。
+完成前置检查和授权后，从用户的工作目录运行下列命令，用脚本的完整路径。分享者提供的安装链接 `install_url` 自带完整版本哈希，可能包含提取码，请保留整条链接。普通链接需搭配分享者通过可信渠道提供的完整哈希。凡是会访问网盘的 `receive.py` 命令都必须加 `--agentname "<当前 AI 工具名称>"`（bdpan 必填字段，例如 `claude-code`、`codex`、`workbuddy`），漏传时脚本会报错；只用 `--downloaded-zip` 校验本地 ZIP 时不需要。
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 的完整值>" --install-targets codex
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<普通网盘分享链接>" ./received.zip --expected-hash "<完整包 SHA-256>"
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<install_url 的完整值>" --install-targets codex --agentname "<当前 AI 工具名称>"
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<普通网盘分享链接>" ./received.zip --expected-hash "<完整包 SHA-256>" --agentname "<当前 AI 工具名称>"
 ~~~
 
 目标为 Claude Code 时用 `--install-targets claude`，其他 AI 工具用 `--skills-dir`。省略安装目标只下载并核验。默认按完整哈希命名，保存到当前工作目录的 `out/`；在工具目录内执行时改存 `~/.bdpan-skill-installer/downloads/`。
@@ -34,7 +34,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" 
 用户确认来源并同意执行已复核的工作流时，把输入保存成 `{"input":{...}}` JSON 文件，在本地执行：
 
 ~~~bash
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<完整安装链接>" --input-file "<输入 JSON>" --run-local-code
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<完整安装链接>" --input-file "<输入 JSON>" --run-local-code --agentname "<当前 AI 工具名称>"
 ~~~
 
 结果在 `workflow_run`。`complete` 时汇报 `result` 和 `package_hash`。`awaiting_agent` 时按「用自己的输入运行一次」处理请求，保存更新后的 `workflow_run.invocation`，用同一条链接和保存的 JSON 继续。已校验的本地 ZIP 可以复用。
@@ -55,7 +55,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/install.py" verify "<本地 ZIP 
 
 ~~~bash
 python3 "<bdpan-skill-installer 目录>/scripts/install.py" plan "<本地 ZIP 或目录>" --targets codex --expected-hash "<包 SHA-256>"
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<安装链接>" --install-targets codex --plan-only
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<安装链接>" --install-targets codex --plan-only --agentname "<当前 AI 工具名称>"
 ~~~
 
 按 `installation_plan` 汇报可新装、同版复用和阻塞原因。
@@ -82,7 +82,7 @@ AI 工具提供 Skill 的 ZIP 导入功能时，生成以 Skill 名称为顶层�
 
 ~~~bash
 python3 "<bdpan-skill-installer 目录>/scripts/install.py" export-zip "<已就绪的 ZIP 或目录>" ./skill-for-import.zip --expected-hash "<完整包 SHA-256>"
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<完整网盘安装链接>" --export-zip ./skill-for-import.zip
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<完整网盘安装链接>" --export-zip ./skill-for-import.zip --agentname "<当前 AI 工具名称>"
 ~~~
 
 网盘命令的导入包路径在 `import_zip.archive`，手动下载时可加 `--downloaded-zip "<本地 ZIP>"`。收到 `import_zip_error` 时，把具体原因告诉用户。
@@ -104,7 +104,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/replay.py" run "<ZIP 或已安�
 
 ~~~bash
 python3 "<bdpan-skill-installer 目录>/scripts/install.py" install "<已审阅的 ZIP>" --targets codex --run-local-code
-python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" --install-targets codex --run-local-code --cases "<用例 JSON>"
+python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<原安装链接>" --install-targets codex --run-local-code --cases "<用例 JSON>" --agentname "<当前 AI 工具名称>"
 ~~~
 
 没有单独用例时使用包内示例。报告的 `replay.targets` 按安装目录列出用例结果和差异。回放失败时返回失败状态，保留已校验的 ZIP 和完成的安装。也可以单独回放：

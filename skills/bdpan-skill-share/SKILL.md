@@ -65,7 +65,7 @@ python3 "<bdpan-skill-share 目录>/scripts/pack.py" "<Skill ZIP 或目录>"
 python3 "<bdpan-skill-share 目录>/scripts/upload.py" "<Skill ZIP>" --share-days 7 --agentname "<当前 AI 工具名称>"
 ~~~
 
-`--agentname` 填当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`，只用于网盘侧统计调用来源。同一对话里已经有 baidu-drive 技能使用的会话 ID 时，加 `--session-id` 传入同一个值；没有就省略，脚本会自动生成。
+`--agentname` 是 bdpan 必填字段，填当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`，漏传时脚本会报错。同一对话里已经有 baidu-drive 技能使用的会话 ID 时，加 `--session-id` 传入同一个值；没有就省略，脚本会自动生成。
 
 脚本会先校验包，上传到网盘的「我的应用数据/bdpan/my-skills/<skill 名称>-<包 SHA-256>.zip」，回读下载后再校验一次，然后创建分享。向用户汇报时说明上传位置和分享有效期即可，不必展开哈希和校验细节。把 `install_url` 和 `install_prompt` 交给用户：`install_prompt` 可以直接发给其他 AI，它会让对方用 `bdpan-skill-installer` 安装。用户想在自己的其他设备或其他 AI 工具里用这个 Skill 时，也是发这段 `install_prompt`。返回 `authorize_baidu_drive` 时，按官方技能完成授权后重试。`review` 状态的包默认拒绝上传，必要时由用户决定是否加 `--allow-review`。
 

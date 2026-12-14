@@ -272,11 +272,14 @@ class BaiduDrive:
 def add_drive_arguments(parser: argparse.ArgumentParser) -> None:
     """Options shared by every script that talks to Baidu Netdisk."""
     parser.add_argument('--bdpan-config', type=Path, help='使用指定的已授权 bdpan 配置')
-    parser.add_argument('--agentname', help='当前 AI 工具名称，例如 claude-code、codex，透传给 bdpan 用于来源统计')
+    parser.add_argument('--agentname', help='bdpan 必填字段：当前 AI 工具名称，例如 claude-code、codex、workbuddy')
     parser.add_argument('--session-id', help='同一对话复用的会话 ID，格式 <10 位 Unix 秒>-<6 位小写字母或数字>，省略时自动生成')
 
 
 def drive_from_arguments(args: argparse.Namespace) -> BaiduDrive:
+    if not args.agentname:
+        raise DriveError('调用百度网盘需要 --agentname。请加上 --agentname "<当前 AI 工具名称>"'
+                         '（例如 claude-code、codex、workbuddy）后重试。')
     return BaiduDrive(config_path=args.bdpan_config, agent_name=args.agentname, session_id=args.session_id)
 
 

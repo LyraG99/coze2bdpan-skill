@@ -13,9 +13,9 @@
   ],
   "hash_algorithm": "sha256-length-prefixed-v1",
   "migration_status": "ready",
-  "package_hash": "ea730229b8f495d17c0fc5b6d0d3199b4a955cc9b2bd67ea3dbe7097347c19f2",
+  "package_hash": "72de7d14a890788938cfc6e03411bb5e454bf57e195ac0a957afa38fe125af61",
   "package_kind": "tool",
-  "release_version": "0.3.2",
+  "release_version": "0.3.3",
   "required_credentials": [],
   "schema_version": "1.0",
   "source": "coze"
