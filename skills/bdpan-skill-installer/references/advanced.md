@@ -21,7 +21,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<普通网盘分享
 
 目标为 Claude Code 时用 `--install-targets claude`，其他 AI 工具用 `--skills-dir`。省略安装目标只下载并核验。默认按完整哈希命名，保存到当前工作目录的 `out/`；在工具目录内执行时改存 `~/.bdpan-skill-installer/downloads/`。
 
-网盘必须分享单个 ZIP。手动分享可使用普通文件名，工具仍会验证实际包哈希。下载可能在用户网盘中产生转存，请汇报返回的路径。若命令返回 `owned_version`，说明发布者已按相同文件 ID 验证自己的网盘文件。提取码单独提供时用 `--share-code`。接收方在同一台设备上为另一个账号授权了 bdpan 配置时，可加 `--bdpan-config "<配置路径>"`。要求必须走网盘转存时加 `--require-transfer`，并指定一个尚未存在的本地 ZIP 路径。
+网盘必须分享单个 ZIP。手动分享时，只要文件名保持 `<Skill 名称>-<SHA-256>.zip`，普通分享链接就能安装；改过文件名则需要完整安装链接或 `--expected-hash`。两种情况都会验证实际包哈希。下载可能在用户网盘中产生转存，请汇报返回的路径。若命令返回 `owned_version`，说明发布者已按相同文件 ID 验证自己的网盘文件。提取码单独提供时用 `--share-code`。接收方在同一台设备上为另一个账号授权了 bdpan 配置时，可加 `--bdpan-config "<配置路径>"`。要求必须走网盘转存时加 `--require-transfer`，并指定一个尚未存在的本地 ZIP 路径。
 
 如果还没有配置 baidu-drive，或命令提示 `use_downloaded_zip`，请用户在百度网盘客户端或网页按原链接下载 ZIP，把原链接和本地 ZIP 一起交给安装器。校验仍使用原链接里的版本哈希，普通链接另外加 `--expected-hash`。
 
@@ -45,7 +45,7 @@ python3 "<bdpan-skill-installer 目录>/scripts/receive.py" "<完整安装链接
 python3 "<bdpan-skill-installer 目录>/scripts/install.py" verify "<本地 ZIP 或目录>"
 ~~~
 
-已收到分享者从可信渠道给出的完整包哈希时，在校验和安装时都传 `--expected-hash "<SHA-256>"`。包内的哈希用于完整性检查，分享者身份需要用户自行确认。安装前查看 `skill_name`、`package_hash`、`compatible_agents`、`required_credentials`、`required_mcp_tools`、`migration_status`、`review_points`、`review_evidence` 和 `scripts_compile_failures`。ZIP 直接读取和校验，无需先解压。
+已收到分享者从可信渠道给出的完整包哈希时，在校验和安装时都传 `--expected-hash "<SHA-256>"`。包内的哈希用于完整性检查，分享者身份需要用户自行确认。安装前查看 `skill_name`、`package_hash`、`required_credentials`、`required_mcp_tools`、`migration_status`、`review_points`、`review_evidence` 和 `scripts_compile_failures`。ZIP 直接读取和校验，无需先解压。
 
 用户想先知道怎么跑时，查看 `run_requirements` 中的入参声明、示例输入和是否需要模型。示例是包自带的输入，实际运行前先让用户确认输入。
 

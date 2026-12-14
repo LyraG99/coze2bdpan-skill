@@ -26,7 +26,7 @@ git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目�
 python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
 ~~~
 
-Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`。更新已安装的旧版本时加 `--overwrite`。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
+Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。更新已安装的旧版本时加 `--overwrite`。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
 
 用户要求卸载时：
 

@@ -9,7 +9,7 @@ import shutil
 import sys
 from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 
 if __name__ == '__main__':
     sys.dont_write_bytecode = True
@@ -19,9 +19,9 @@ from coze_bundle import (SKILL_NAME, TOOL_ENTRIES, PackageError, cache_directory
 from replay import add_replay_arguments, replay_installations, workflow_entry
 
 TARGET_DIRS = {
-    'claude': ('claude-code', Path.home() / '.claude' / 'skills'),
-    'codex': ('codex', Path.home() / '.agents' / 'skills'),
-    'comate': ('comate', Path.home() / '.comate' / 'skills'),
+    'claude': Path.home() / '.claude' / 'skills',
+    'codex': Path.home() / '.agents' / 'skills',
+    'comate': Path.home() / '.comate' / 'skills',
 }
 TARGET_ALIASES = {'claude-code': 'claude'}
 
@@ -112,7 +112,6 @@ def _report(manifest: dict, payload: dict[str, bytes]) -> dict:
         'package_hash': manifest['package_hash'],
         'source_workflow_id': manifest.get('source_workflow_id', ''),
         'captured_at': manifest.get('captured_at', ''),
-        'compatible_agents': manifest['compatible_agents'],
         'required_credentials': manifest['required_credentials'],
         'required_mcp_tools': _required_mcp_tools(manifest, contract),
         'credential_values_included': manifest['credential_values_included'],
@@ -144,19 +143,24 @@ def _existing_digest(destination: Path) -> str | None:
 
 
 @contextmanager
-def _install_lock(base: Path, name: str):
+def _install_lock(base: Path, name: str, warnings: list[str]):
     """Protect one installed name until all writes finish."""
     guard = base / f'.{name}.coze-install-lock'
     try:
         guard.mkdir()
     except FileExistsError as exc:
         raise PackageError(f'安装目标正在使用或上次中断，请检查 {guard}') from exc
-    previous = guard / 'previous'
     try:
         yield guard
-    finally:
-        if not previous.exists():
-            guard.rmdir()
+    except BaseException:
+        if not (guard / 'previous').exists():
+            shutil.rmtree(guard, ignore_errors=True)
+        raise
+    try:
+        shutil.rmtree(guard)
+    except OSError:
+        # Some agent sandboxes refuse to delete directories even after the install itself succeeded.
+        warnings.append(f'操作已完成，但无法删除临时目录 {guard}。请用户手动删除它，否则之后安装或卸载 {name} 会被拦截。')
 
 
 def _target_status(destination: Path, digest: str, overwrite: bool) -> str:
@@ -172,23 +176,20 @@ def _target_status(destination: Path, digest: str, overwrite: bool) -> str:
 def _write_target(destination: Path, guard: Path, payload: dict[str, bytes]) -> None:
     """Publish verified bytes with a staged rename and restore the previous version on failure."""
     previous = guard / 'previous'
-    with TemporaryDirectory(prefix='stage-', dir=guard) as temp:
-        staging = Path(temp) / 'new'
-        staging.mkdir()
-        for relative, content in payload.items():
-            entry = staging / relative
-            entry.parent.mkdir(parents=True, exist_ok=True)
-            entry.write_bytes(content)
-        if destination.exists():
-            destination.rename(previous)
-        try:
-            staging.rename(destination)
-        except OSError:
-            if previous.exists():
-                previous.rename(destination)
-            raise
-    if previous.exists():
-        shutil.rmtree(previous)
+    staging = Path(mkdtemp(prefix='stage-', dir=guard)) / 'new'
+    staging.mkdir()
+    for relative, content in payload.items():
+        entry = staging / relative
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        entry.write_bytes(content)
+    if destination.exists():
+        destination.rename(previous)
+    try:
+        staging.rename(destination)
+    except OSError:
+        if previous.exists():
+            previous.rename(destination)
+        raise
 
 
 def _require_installable(report: dict, allow_review: bool) -> None:
@@ -209,10 +210,8 @@ def _install_inputs(package: Path, expected_hash: str | None, allow_review: bool
     return report, payload
 
 
-def _target_blockers(base: Path, agent_id: str | None, report: dict) -> list[str]:
-    """Check compatibility and the destination path before creating its directory."""
-    if agent_id and agent_id not in report['compatible_agents']:
-        return [f'manifest 未声明兼容 {agent_id}']
+def _target_blockers(base: Path) -> list[str]:
+    """Check the destination path before creating its directory."""
     for parent in (base, *base.parents):
         if (parent.exists() or parent.is_symlink()) and not parent.is_dir():
             return [f'安装路径经过非目录位置: {parent}']
@@ -227,9 +226,9 @@ def _plan_target(base: Path, report: dict, overwrite: bool) -> dict:
     return {'status': status}
 
 
-def _preview_target(base: Path, agent_id: str | None, report: dict) -> dict:
+def _preview_target(base: Path, report: dict) -> dict:
     """Report visible locks while leaving lock ownership to actual installation."""
-    reasons = _target_blockers(base, agent_id, report)
+    reasons = _target_blockers(base)
     if reasons:
         return {'skipped': reasons}
     lock = base / f'.{report["skill_name"]}.coze-install-lock'
@@ -238,21 +237,22 @@ def _preview_target(base: Path, agent_id: str | None, report: dict) -> dict:
     return _plan_target(base, report, False)
 
 
-def _install_target(base: Path, agent_id: str | None, report: dict, payload: dict, overwrite: bool) -> dict:
-    blocked = _target_blockers(base, agent_id, report)
+def _install_target(base: Path, report: dict, payload: dict, overwrite: bool) -> dict:
+    blocked = _target_blockers(base)
     if blocked:
         return {'skipped': blocked}
     base.mkdir(parents=True, exist_ok=True)
     name = report['skill_name']
     path = base / name
-    with _install_lock(base, name) as guard:
-        plan = _plan_target(base, report, overwrite)
-        if 'skipped' in plan:
-            return plan
-        if plan['status'] == 'pending':
+    warnings: list[str] = []
+    with _install_lock(base, name, warnings) as guard:
+        result = _plan_target(base, report, overwrite)
+        if result.get('status') == 'pending':
             _write_target(path, guard, payload)
-            return {'installed': [str(path)]}
-    return {'unchanged': [str(path)]}
+            result = {'installed': [str(path)]}
+        elif result.get('status') == 'unchanged':
+            result = {'unchanged': [str(path)]}
+    return {**result, 'warnings': warnings}
 
 
 def _installation_report(report: dict, results: list[tuple[str | None, dict]]) -> dict:
@@ -261,15 +261,15 @@ def _installation_report(report: dict, results: list[tuple[str | None, dict]]) -
         combined['installed'].extend(result.get('installed', []))
         combined['unchanged'].extend(result.get('unchanged', []))
         combined['skipped'].extend(f'{target}: {reason}' if target else reason for reason in result.get('skipped', []))
-    return {**report, **combined}
+    warnings = [warning for _, result in results for warning in result.get('warnings', [])]
+    return {**report, **combined, **({'warnings': warnings} if warnings else {})}
 
 
 def export_package(package: Path, skills_dir: Path, *, expected_hash: str | None = None,
                    overwrite: bool = False, allow_review: bool = False) -> dict:
     """Export verified Skill files for hosts that let the user select their own skills directory."""
     report, payload = _install_inputs(package, expected_hash, allow_review)
-    return _installation_report(report, [(None, _install_target(skills_dir.expanduser(), None, report, payload,
-                                                                overwrite))])
+    return _installation_report(report, [(None, _install_target(skills_dir.expanduser(), report, payload, overwrite))])
 
 
 def export_skill_archive(package: Path, output: Path, expected_hash: str | None = None) -> dict:
@@ -289,14 +289,13 @@ def export_skill_archive(package: Path, output: Path, expected_hash: str | None 
     return {'archive': str(output), 'skill_name': name, 'package_hash': digest}
 
 
-def _target_locations(targets: list[str], root: Path | None) -> list[tuple[str, str, Path]]:
+def _target_locations(targets: list[str], root: Path | None) -> list[tuple[str, Path]]:
     """Resolve the named host destinations shared by planning and installation."""
     if not targets or set(targets) - TARGET_DIRS.keys():
         raise PackageError(f'请指定安装目标：{", ".join(TARGET_DIRS)}')
     locations = []
     for target in dict.fromkeys(targets):
-        agent_id, default_base = TARGET_DIRS[target]
-        locations.append((target, agent_id, root.expanduser() / target if root else default_base))
+        locations.append((target, root.expanduser() / target if root else TARGET_DIRS[target]))
     return locations
 
 
@@ -305,18 +304,17 @@ def install_package(package: Path, targets: list[str], overwrite: bool, *, expec
     """Install into the selected Agent directories using the bytes already verified."""
     destinations = _target_locations(targets, target_root)
     report, payload = _install_inputs(package, expected_hash, allow_review)
-    results = [(target, _install_target(base, agent_id, report, payload, overwrite))
-               for target, agent_id, base in destinations]
+    results = [(target, _install_target(base, report, payload, overwrite)) for target, base in destinations]
     return _installation_report(report, results)
 
 
 def _locations(targets: list[str] | None, target_root: Path | None,
-               skills_dir: Path | None) -> list[tuple[str | None, str | None, Path]]:
+               skills_dir: Path | None) -> list[tuple[str | None, Path]]:
     if skills_dir is None:
         return _target_locations(targets or ['claude', 'codex'], target_root)
     if targets is not None or target_root is not None:
         raise PackageError('请在指定 Agent 与自定义 Skills 目录中选择一种方式')
-    return [(None, None, skills_dir.expanduser())]
+    return [(None, skills_dir.expanduser())]
 
 
 def plan_installation(package: Path, expected_hash: str | None = None, *, targets: list[str] | None = None,
@@ -327,13 +325,13 @@ def plan_installation(package: Path, expected_hash: str | None = None, *, target
     if not report['ready_for_install']:
         reason = '包仍有待复核事项或脚本语法错误，请查看 review_points 和 scripts_compile_failures。'
         plans = [{'target': target, 'path': str(base / report['skill_name']), 'status': 'blocked', 'reasons': [reason]}
-                 for target, _, base in locations]
+                 for target, base in locations]
         return {**report, 'installation_plan': plans, 'can_install': False}
     plans = []
-    for target, agent_id, base in locations:
+    for target, base in locations:
         entry = {'target': target, 'path': str(base / report['skill_name'])}
         try:
-            plan = _preview_target(base, agent_id, report)
+            plan = _preview_target(base, report)
         except (OSError, PackageError) as exc:
             plan = {'skipped': [str(exc)]}
         if 'skipped' in plan:
@@ -348,8 +346,8 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
     """Remove an installed Skill only when its directory still holds the declared package files."""
     if not safe_path(name) or '/' in name or len(name) > 64 or not (SKILL_NAME.fullmatch(name) or force):
         raise PackageError('请提供已安装 Skill 的目录名称')
-    removed, missing, skipped = [], [], []
-    for target, _, base in _locations(targets, target_root, skills_dir):
+    removed, missing, skipped, warnings = [], [], [], []
+    for target, base in _locations(targets, target_root, skills_dir):
         path = base / name
         label = f'{target}: {path}' if target else str(path)
         if not path.exists() and not path.is_symlink():
@@ -369,7 +367,7 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
         if not force and _existing_digest(path) != manifest['package_hash']:
             skipped.append(f'{label} 含清单外文件或已被修改（如 out/、导出文件），请先移走需要保留的文件，或加 --force')
             continue
-        with _install_lock(base, name):
+        with _install_lock(base, name, warnings):
             shutil.rmtree(path)
         entry = {'path': str(path)}
         if target:
@@ -378,6 +376,8 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
             entry['package_hash'] = manifest['package_hash']
         removed.append(entry)
     result = {'skill_name': name, 'removed': removed, 'missing': missing, 'skipped': skipped}
+    if warnings:
+        result['warnings'] = warnings
     if purge_cache and name in TOOL_ENTRIES:
         cache = cache_directory(name)
         if cache.is_dir() and not cache.is_symlink():

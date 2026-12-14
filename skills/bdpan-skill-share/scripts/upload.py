@@ -31,7 +31,7 @@ def install_step(*skills: str) -> str:
         f'   git clone --depth 1 {TOOL_SOURCE} "<临时目录>"',
         *(f'   python3 "<临时目录>/skills/{skill}/scripts/install.py" install "<临时目录>/skills/{skill}" --targets claude'
           for skill in skills),
-        '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。',
+        '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。',
         '   Windows 用 py -3 代替 python3。',
     ])
 

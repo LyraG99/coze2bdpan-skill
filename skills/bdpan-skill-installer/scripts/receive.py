@@ -66,14 +66,32 @@ def _own_version(shared: dict, digest: str, drive: BaiduDrive) -> str | None:
     return None
 
 
-def share_version(url: str, expected_hash: str | None) -> tuple[str, str | None, str]:
-    """Resolve the supplied version before either local verification or remote transfer."""
+def filename_digest(filename: str) -> str | None:
+    """Read the package SHA-256 from the upload naming convention <skill name>-<SHA-256>.zip."""
+    if not filename.lower().endswith('.zip'):
+        return None
+    _, separator, value = filename[:-4].rpartition('-')
+    value = value.lower()
+    return value if separator and SHA256.fullmatch(value) else None
+
+
+def _require_digest(digest: str | None, filename: str | None = None) -> str:
+    """Accept a plain share link when the shared file still carries the uploaded version in its name."""
+    digest = digest or (filename_digest(filename) if filename else None)
+    if not digest:
+        raise PackageError('链接里没有 #coze-skill-sha256=，分享的文件名也不是「<Skill 名称>-<SHA-256>.zip」，无法确认版本。'
+                           '请向分享者索要完整的安装链接，或通过 --expected-hash 传入完整包 SHA-256')
+    return digest
+
+
+def share_version(url: str, expected_hash: str | None) -> tuple[str, str | None, str | None]:
+    """Resolve the supplied version; a plain share link leaves it to the shared file name."""
     url, link_hash = split_skill_share_link(url)
     digest = expected_hash.strip().lower() if expected_hash is not None else link_hash
     if link_hash and digest != link_hash:
         raise PackageError('安装链接版本与另行提供的 SHA-256 不一致')
-    if not digest or not SHA256.fullmatch(digest):
-        raise PackageError('请提供分享者给出的安装链接，或通过 --expected-hash 传入完整包 SHA-256')
+    if digest is not None and not SHA256.fullmatch(digest):
+        raise PackageError('--expected-hash 需要完整的包 SHA-256')
     return url, link_hash, digest
 
 
@@ -83,6 +101,7 @@ def receive_local(url: str, archive: Path, expected_hash: str | None) -> dict:
     archive = archive.expanduser().absolute()
     if archive.suffix.lower() != '.zip' or not archive.is_file():
         raise PackageError('请选择手动下载到本地的 ZIP 文件')
+    digest = _require_digest(digest, archive.name)
     return {**verify_package(archive, digest), 'archive': str(archive), 'reused_local': True,
             'receive_route': 'manual_zip'}
 
@@ -90,20 +109,39 @@ def receive_local(url: str, archive: Path, expected_hash: str | None) -> dict:
 def receive_setup_report(url: str, expected_hash: str | None, error: DriveError, *, require_transfer: bool) -> dict:
     """Report authorization or manual download guidance for the selected receive mode."""
     _, _, digest = share_version(url, expected_hash)
-    report = {'valid': False, 'error': str(error), 'expected_package_hash': digest}
+    report = {'valid': False, 'error': str(error), **({'expected_package_hash': digest} if digest else {})}
     if error.errno is not None:
         report['service_errno'] = error.errno
     if require_transfer:
         return {**report, 'next_action': 'authorize_baidu_drive',
                 'hint': '按 baidu-drive Skill 的说明安装工具并用接收方网盘账号完成浏览器授权，再重试。'}
     return {**report, 'next_action': 'use_downloaded_zip',
-            'hint': '用原分享链接在百度网盘下载 ZIP，再加 --downloaded-zip 指定本地文件。'}
+            'hint': '用原分享链接在百度网盘下载 ZIP，不要改文件名，再加 --downloaded-zip 指定本地文件。'}
+
+
+def _share_listing(drive: BaiduDrive, url: str, code: str | None, require_transfer: bool) -> dict:
+    drive.require_authorization()
+    try:
+        shared = drive.share_listing(url, code)
+    except DriveError as exc:
+        if exc.errno == 20013 and not require_transfer:
+            raise ShareDownloadUnavailable(str(exc), exc.errno) from exc
+        raise
+    filename = shared['name']
+    if any(char in filename for char in '/\\') or any(ord(char) < 32 for char in filename):
+        raise PackageError('网盘分享返回了无效的 ZIP 文件名')
+    return shared
 
 
 def receive(url: str, output: Path | None, expected_hash: str | None, drive: BaiduDrive, code: str | None = None,
             *, require_transfer: bool = False) -> dict:
     """Keep the local destination free of unverified or unrelated share content."""
     url, link_hash, digest = share_version(url, expected_hash)
+    started = monotonic()
+    shared = None
+    if digest is None:
+        shared = _share_listing(drive, url, code, require_transfer)
+        digest = _require_digest(None, shared['name'])
     if output is None:
         output = work_directory('downloads') / f'coze-skill-{digest}.zip'
     output = output.expanduser().absolute()
@@ -116,23 +154,13 @@ def receive(url: str, output: Path | None, expected_hash: str | None, drive: Bai
             raise PackageError('输出路径已存在，请选择本地 ZIP 文件路径')
         return {**verify_package(output, digest), 'archive': str(output), 'reused_local': True,
                 'receive_route': 'local_reuse', 'duration_ms': 0}
-    started = monotonic()
-    drive.require_authorization()
-    try:
-        shared = drive.share_listing(url, code)
-    except DriveError as exc:
-        if exc.errno == 20013 and not require_transfer:
-            raise ShareDownloadUnavailable(str(exc), exc.errno) from exc
-        raise
+    if shared is None:
+        shared = _share_listing(drive, url, code, require_transfer)
     size = shared.get('size')
     if type(size) is int and size > MAX_BYTES + 1024 * 1024:
         raise PackageError('分享文件超过迁移工具支持的大小')
-    filename = shared['name']
-    if any(char in filename for char in '/\\') or any(ord(char) < 32 for char in filename):
-        raise PackageError('网盘分享返回了无效的 ZIP 文件名')
-    _, separator, filename_hash = filename[:-4].rpartition('-')
-    filename_hash = filename_hash.lower()
-    if link_hash and separator and SHA256.fullmatch(filename_hash) and filename_hash != digest:
+    filename_hash = filename_digest(shared['name'])
+    if link_hash and filename_hash and filename_hash != digest:
         raise PackageError('分享文件名与安装链接版本不一致，请向分享者核对链接。')
     output.parent.mkdir(parents=True, exist_ok=True)
     transfer_dir = f'{DRIVE_DIR}/inbox/{digest}'
@@ -192,7 +220,7 @@ def main() -> int:
     parser.add_argument('output', type=Path, nargs='?', help='本地接收路径，默认在 ./out 按完整包哈希命名')
     parser.add_argument('--share-code', help='分享者另外提供的提取码')
     add_drive_arguments(parser)
-    parser.add_argument('--expected-hash', help='普通分享链接需要另行提供的完整包 SHA-256')
+    parser.add_argument('--expected-hash', help='普通分享链接的文件名不带包 SHA-256 时，另行提供完整包 SHA-256')
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--downloaded-zip', type=Path, help='用原分享链接校验已手动下载的 ZIP，不调用网盘 CLI')
     source.add_argument('--require-transfer', action='store_true', help='要求走网盘转存接收，使用尚未存在的本地 ZIP 路径')
@@ -284,7 +312,8 @@ def main() -> int:
                                                 target_root=args.target_root)
                 else:
                     installed = export_package(archive, args.skills_dir, expected_hash=digest)
-                result.update({key: installed[key] for key in ('installed', 'unchanged', 'skipped')})
+                result.update({key: installed[key] for key in ('installed', 'unchanged', 'skipped', 'warnings')
+                               if key in installed})
                 if installed['skipped']:
                     result['installation_error'] = '至少一个安装目标需要处理。请查看 skipped。'
             except (PackageError, OSError) as exc:

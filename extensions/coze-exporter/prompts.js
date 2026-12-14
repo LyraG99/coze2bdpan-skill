@@ -11,7 +11,7 @@
       `   git clone --depth 1 ${SKILL_SOURCE} "<临时目录>"`,
       ...skills.map((skill) =>
         `   python3 "<临时目录>/skills/${skill}/scripts/install.py" install "<临时目录>/skills/${skill}" --targets claude`),
-      '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。',
+      '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。',
       '   Windows 用 py -3 代替 python3。',
     ].join('\n');
   }

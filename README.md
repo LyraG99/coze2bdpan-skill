@@ -66,7 +66,7 @@ flowchart TB
 1. 如果还没有安装 coze2skill 技能，先从 git 仓库安装，安装后删除临时目录：
    git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
    python3 "<临时目录>/skills/coze2skill/scripts/install.py" install "<临时目录>/skills/coze2skill" --targets claude
-   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。
+   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。
    Windows 用 py -3 代替 python3。
 2. 按 coze2skill 技能 SKILL.md 中「安装浏览器插件」的步骤，帮我把插件装进 Chrome。需要我在浏览器里操作的地方，一步一步告诉我。
 ```
@@ -93,7 +93,7 @@ flowchart TB
    git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
    python3 "<临时目录>/skills/coze2skill/scripts/install.py" install "<临时目录>/skills/coze2skill" --targets claude
    python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
-   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。
+   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。
    Windows 用 py -3 代替 python3。
 2. 按 coze2skill 技能 SKILL.md 中「迁移扣子工作流」的步骤完成转换、验证和上传，需要我确认的事项逐一问我。
 3. 最后给我 install_url 和 install_prompt。
@@ -117,7 +117,7 @@ flowchart TB
    git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
    python3 "<临时目录>/skills/coze2skill/scripts/install.py" install "<临时目录>/skills/coze2skill" --targets claude
    python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
-   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。
+   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。
    Windows 用 py -3 代替 python3。
 2. 按 coze2skill 技能 SKILL.md 中「迁移扣子工作流」的步骤完成转换、验证和上传，需要我确认的事项逐一问我。
 3. 最后给我 install_url 和 install_prompt。
@@ -140,7 +140,7 @@ Skill 在 <Skill 文件夹或 ZIP 路径>（我会附上或告诉你路径）。
 1. 如果还没有安装 bdpan-skill-share 技能，先从 git 仓库安装，安装后删除临时目录：
    git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
    python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
-   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。
+   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。
    Windows 用 py -3 代替 python3。
 2. 按 bdpan-skill-share 技能 SKILL.md 中「上传本地 Skill」的步骤完成打包和上传，需要我确认的事项逐一问我。
 3. 最后给我 install_url 和 install_prompt。
@@ -163,7 +163,7 @@ Skill 在 <Skill 文件夹或 ZIP 路径>（我会附上或告诉你路径）。
 1. 如果还没有安装 bdpan-skill-installer 技能，先从 git 仓库安装，安装后删除临时目录：
    git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
    python3 "<临时目录>/skills/bdpan-skill-installer/scripts/install.py" install "<临时目录>/skills/bdpan-skill-installer" --targets claude
-   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"。
+   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。
    Windows 用 py -3 代替 python3。
 2. 按 bdpan-skill-installer 技能 SKILL.md 中「1. 从网盘链接安装」的步骤，用其中的 receive.py 完成下载和安装，不要直接用 bdpan 下载这个链接。需要我确认的事项逐一问我。
 3. 最后告诉我安装路径，以及运行前还需要准备的模型、工具或凭据。

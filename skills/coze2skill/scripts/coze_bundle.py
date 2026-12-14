@@ -169,7 +169,7 @@ def _read_manifest(content: bytes) -> dict:
         raise PackageError('需要 source 为 coze 或 skill、schema_version 为 1.0 的 Skill 包')
     if manifest.get('credential_values_included') is not False:
         raise PackageError('manifest 必须声明 credential_values_included 为 false')
-    for key in ('compatible_agents', 'required_credentials', 'generated_files'):
+    for key in ('required_credentials', 'generated_files'):
         if not _string_list(manifest.get(key)):
             raise PackageError(f'manifest.{key} 必须是字符串数组')
     tools = manifest.get('required_mcp_tools', [])
