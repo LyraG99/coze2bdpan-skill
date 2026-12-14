@@ -113,7 +113,6 @@ def pack_skill(source: Path, out_dir: Path) -> dict:
         raise PackageError('以下文件名需要改为英文字母、数字、下划线、点或连字符，且不能以点开头：' + '、'.join(invalid[:20]))
     name = skill_name(payload['SKILL.md'])
     manifest = {
-        'compatible_agents': ['claude-code', 'codex'],
         'credential_values_included': False,
         'hash_algorithm': HASH_ALGORITHM,
         'migration_status': 'ready',

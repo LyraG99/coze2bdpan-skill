@@ -17,10 +17,10 @@ description: 把扣子（Coze）工作流转换成 Skill，并在当前 AI 中�
 
 ~~~bash
 git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
-python3 "<临时目录>/skills/coze2skill/scripts/install.py" install "<临时目录>/skills/coze2skill" --targets claude
+python3 "<临时目录>/skills/coze2skill/scripts/install.py" install "<临时目录>/skills/coze2skill" --targets claude --overwrite
 ~~~
 
-Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。更新已安装的旧版本时加 `--overwrite`。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
+Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。`--overwrite` 会把已安装的旧版本更新到最新，已是最新版时自动跳过。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
 
 浏览器插件不随本技能安装，用户需要时按「安装浏览器插件」执行。
 
@@ -108,12 +108,13 @@ python3 "<coze2skill 目录>/scripts/validate.py" "<Skill ZIP>" --run-local-code
 
 这一步不能省略。回放通过后，用 `bdpan-skill-share` 技能上传新 ZIP：它已经是可上传的 Skill 包，不需要再打包。
 
-- 已安装 `bdpan-skill-share`：直接按它的 SKILL.md 中「上传到百度网盘」执行，主动问用户分享有效期。
-- 没有安装：从同一个仓库安装，然后再执行上一条：
+- 没有安装 `bdpan-skill-share`，或它的版本比本工具旧（旧版读不了新包）：从同一个仓库安装或更新，已是最新版会自动跳过：
 
   ~~~bash
   git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
-  python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
+  python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude --overwrite
   ~~~
+
+- 然后按它的 SKILL.md 中「上传到百度网盘」执行，主动问用户分享有效期。
 
 最后把 `install_url` 和 `install_prompt` 交给用户。

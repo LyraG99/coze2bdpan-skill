@@ -4,13 +4,13 @@
 
   function installStep(...skills) {
     const heading = skills.length === 1
-      ? `1. 如果还没有安装 ${skills[0]} 技能，先从 git 仓库安装，安装后删除临时目录：`
-      : `1. 如果还没有安装 ${skills.join('、')} 技能，先从 git 仓库安装缺少的，安装后删除临时目录：`;
+      ? `1. 先从 git 仓库安装或更新 ${skills[0]} 技能（已是最新版会自动跳过），完成后删除临时目录：`
+      : `1. 先从 git 仓库安装或更新 ${skills.join('、')} 技能（已是最新版会自动跳过），完成后删除临时目录：`;
     return [
       heading,
       `   git clone --depth 1 ${SKILL_SOURCE} "<临时目录>"`,
       ...skills.map((skill) =>
-        `   python3 "<临时目录>/skills/${skill}/scripts/install.py" install "<临时目录>/skills/${skill}" --targets claude`),
+        `   python3 "<临时目录>/skills/${skill}/scripts/install.py" install "<临时目录>/skills/${skill}" --targets claude --overwrite`),
       '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。',
       '   Windows 用 py -3 代替 python3。',
     ].join('\n');

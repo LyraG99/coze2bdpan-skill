@@ -545,7 +545,6 @@ def build_package(data: dict, *, name: str | None = None, description: str | Non
         'source': 'coze',
         'hash_algorithm': HASH_ALGORITHM,
         'credential_values_included': False,
-        'compatible_agents': ['claude-code', 'codex'],
         'required_credentials': sorted(converter.credentials),
         'required_mcp_tools': sorted(({'server': node['mcp_server'], 'tool': node['mcp_tool']}
                                       for node in contract['nodes'] if node['type'] == 'plugin'

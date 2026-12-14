@@ -7,7 +7,6 @@ import argparse
 import json
 import shutil
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 from tempfile import mkdtemp
 
@@ -142,25 +141,20 @@ def _existing_digest(destination: Path) -> str | None:
         return None
 
 
-@contextmanager
-def _install_lock(base: Path, name: str, warnings: list[str]):
-    """Protect one installed name until all writes finish."""
-    guard = base / f'.{name}.coze-install-lock'
-    try:
-        guard.mkdir()
-    except FileExistsError as exc:
-        raise PackageError(f'安装目标正在使用或上次中断，请检查 {guard}') from exc
-    try:
-        yield guard
-    except BaseException:
-        if not (guard / 'previous').exists():
-            shutil.rmtree(guard, ignore_errors=True)
-        raise
-    try:
-        shutil.rmtree(guard)
-    except OSError:
-        # Some agent sandboxes refuse to delete directories even after the install itself succeeded.
-        warnings.append(f'操作已完成，但无法删除临时目录 {guard}。请用户手动删除它，否则之后安装或卸载 {name} 会被拦截。')
+def _staging_dirs(base: Path, name: str) -> list[Path]:
+    """Temporary directories left by an interrupted install, including the lock directory used before 0.3.2."""
+    found = [*base.glob(f'.{name}.installing-*'), base / f'.{name}.coze-install-lock']
+    return [path for path in found if path.is_dir() and not path.is_symlink()]
+
+
+def _clean_staging(base: Path, name: str) -> None:
+    """Restore an old version an interrupted overwrite had moved aside, then drop the leftovers."""
+    destination = base / name
+    for staging in _staging_dirs(base, name):
+        previous = staging / 'previous'
+        if previous.is_dir() and not destination.exists() and not destination.is_symlink():
+            previous.rename(destination)
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def _target_status(destination: Path, digest: str, overwrite: bool) -> str:
@@ -173,23 +167,29 @@ def _target_status(destination: Path, digest: str, overwrite: bool) -> str:
     return 'pending' if overwrite else 'conflict'
 
 
-def _write_target(destination: Path, guard: Path, payload: dict[str, bytes]) -> None:
+def _write_target(destination: Path, payload: dict[str, bytes], warnings: list[str]) -> None:
     """Publish verified bytes with a staged rename and restore the previous version on failure."""
-    previous = guard / 'previous'
-    staging = Path(mkdtemp(prefix='stage-', dir=guard)) / 'new'
-    staging.mkdir()
+    staging = Path(mkdtemp(prefix=f'.{destination.name}.installing-', dir=destination.parent))
+    previous = staging / 'previous'
+    new = staging / 'new'
+    new.mkdir()
     for relative, content in payload.items():
-        entry = staging / relative
+        entry = new / relative
         entry.parent.mkdir(parents=True, exist_ok=True)
         entry.write_bytes(content)
     if destination.exists():
         destination.rename(previous)
     try:
-        staging.rename(destination)
+        new.rename(destination)
     except OSError:
         if previous.exists():
             previous.rename(destination)
         raise
+    try:
+        shutil.rmtree(staging)
+    except OSError:
+        # Some agent sandboxes refuse to delete directories even though the install itself succeeded.
+        warnings.append(f'安装已完成，但无法删除临时目录 {staging}。它不影响使用，下次安装时会自动清理，也可以手动删除。')
 
 
 def _require_installable(report: dict, allow_review: bool) -> None:
@@ -227,13 +227,9 @@ def _plan_target(base: Path, report: dict, overwrite: bool) -> dict:
 
 
 def _preview_target(base: Path, report: dict) -> dict:
-    """Report visible locks while leaving lock ownership to actual installation."""
     reasons = _target_blockers(base)
     if reasons:
         return {'skipped': reasons}
-    lock = base / f'.{report["skill_name"]}.coze-install-lock'
-    if lock.exists() or lock.is_symlink():
-        return {'skipped': [f'安装目标正在使用或上次中断，请检查 {lock}']}
     return _plan_target(base, report, False)
 
 
@@ -245,13 +241,13 @@ def _install_target(base: Path, report: dict, payload: dict, overwrite: bool) ->
     name = report['skill_name']
     path = base / name
     warnings: list[str] = []
-    with _install_lock(base, name, warnings) as guard:
-        result = _plan_target(base, report, overwrite)
-        if result.get('status') == 'pending':
-            _write_target(path, guard, payload)
-            result = {'installed': [str(path)]}
-        elif result.get('status') == 'unchanged':
-            result = {'unchanged': [str(path)]}
+    _clean_staging(base, name)
+    result = _plan_target(base, report, overwrite)
+    if result.get('status') == 'pending':
+        _write_target(path, payload, warnings)
+        result = {'installed': [str(path)]}
+    elif result.get('status') == 'unchanged':
+        result = {'unchanged': [str(path)]}
     return {**result, 'warnings': warnings}
 
 
@@ -346,7 +342,7 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
     """Remove an installed Skill only when its directory still holds the declared package files."""
     if not safe_path(name) or '/' in name or len(name) > 64 or not (SKILL_NAME.fullmatch(name) or force):
         raise PackageError('请提供已安装 Skill 的目录名称')
-    removed, missing, skipped, warnings = [], [], [], []
+    removed, missing, skipped = [], [], []
     for target, base in _locations(targets, target_root, skills_dir):
         path = base / name
         label = f'{target}: {path}' if target else str(path)
@@ -367,8 +363,8 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
         if not force and _existing_digest(path) != manifest['package_hash']:
             skipped.append(f'{label} 含清单外文件或已被修改（如 out/、导出文件），请先移走需要保留的文件，或加 --force')
             continue
-        with _install_lock(base, name, warnings):
-            shutil.rmtree(path)
+        _clean_staging(base, name)
+        shutil.rmtree(path)
         entry = {'path': str(path)}
         if target:
             entry['target'] = target
@@ -376,8 +372,6 @@ def uninstall_skill(name: str, *, targets: list[str] | None = None, target_root:
             entry['package_hash'] = manifest['package_hash']
         removed.append(entry)
     result = {'skill_name': name, 'removed': removed, 'missing': missing, 'skipped': skipped}
-    if warnings:
-        result['warnings'] = warnings
     if purge_cache and name in TOOL_ENTRIES:
         cache = cache_directory(name)
         if cache.is_dir() and not cache.is_symlink():

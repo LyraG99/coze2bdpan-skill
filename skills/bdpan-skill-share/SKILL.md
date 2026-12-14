@@ -23,10 +23,10 @@ description: 把 Skill 存到用户自己的百度网盘并生成安装链接，
 
 ~~~bash
 git clone --depth 1 https://github.com/LyraG99/coze2bdpan-skill.git "<临时目录>"
-python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude
+python3 "<临时目录>/skills/bdpan-skill-share/scripts/install.py" install "<临时目录>/skills/bdpan-skill-share" --targets claude --overwrite
 ~~~
 
-Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。更新已安装的旧版本时加 `--overwrite`。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
+Codex 用 `--targets codex`，两者都装用 `claude,codex`；其他 AI 工具把 `install` 换成 `export`，把 `--targets claude` 换成 `--skills-dir "<该工具的 Skills 目录>"`（WorkBuddy 为 `~/.workbuddy/skills`）。`--overwrite` 会把已安装的旧版本更新到最新，已是最新版时自动跳过。确认输出中 `package_kind` 为 tool，然后汇报 `release_version` 和安装路径。
 
 用户要求卸载时：
 
@@ -67,6 +67,6 @@ python3 "<bdpan-skill-share 目录>/scripts/upload.py" "<Skill ZIP>" --share-day
 
 `--agentname` 填当前 AI 工具的名称，例如 `claude-code`、`codex`、`workbuddy`，只用于网盘侧统计调用来源。同一对话里已经有 baidu-drive 技能使用的会话 ID 时，加 `--session-id` 传入同一个值；没有就省略，脚本会自动生成。
 
-脚本会先校验包，上传到网盘的「我的应用数据/bdpan/my-skills/<skill 名称>-<包 SHA-256>.zip」，回读下载后再校验一次，然后创建分享。向用户汇报时说明上传位置和分享有效期即可，不必展开哈希和校验细节。把 `install_url` 和 `install_prompt` 交给用户：`install_url` 自带包的 SHA-256；`install_prompt` 可以直接发给其他 AI，它会让对方用 `bdpan-skill-installer` 安装。用户想在自己的其他设备或其他 AI 工具里用这个 Skill 时，也是发这段 `install_prompt`。返回 `authorize_baidu_drive` 时，按官方技能完成授权后重试。`review` 状态的包默认拒绝上传，必要时由用户决定是否加 `--allow-review`。
+脚本会先校验包，上传到网盘的「我的应用数据/bdpan/my-skills/<skill 名称>-<包 SHA-256>.zip」，回读下载后再校验一次，然后创建分享。向用户汇报时说明上传位置和分享有效期即可，不必展开哈希和校验细节。把 `install_url` 和 `install_prompt` 交给用户：`install_prompt` 可以直接发给其他 AI，它会让对方用 `bdpan-skill-installer` 安装。用户想在自己的其他设备或其他 AI 工具里用这个 Skill 时，也是发这段 `install_prompt`。返回 `authorize_baidu_drive` 时，按官方技能完成授权后重试。`review` 状态的包默认拒绝上传，必要时由用户决定是否加 `--allow-review`。
 
 上传完成后可以提醒用户：同一个 Skill 改了内容后，重新打包或转换再上传即可生成新版本；不再需要本工具时，按「安装与卸载本工具」卸载。

@@ -1,8 +1,4 @@
 {
-  "compatible_agents": [
-    "claude-code",
-    "codex"
-  ],
   "credential_values_included": false,
   "generated_files": [
     "SKILL.md",
@@ -16,9 +12,9 @@
   ],
   "hash_algorithm": "sha256-length-prefixed-v1",
   "migration_status": "ready",
-  "package_hash": "3c33377d5d529d2a0a484863bbd22b9074d55492487cfbd5a4abb18480b1ab0d",
+  "package_hash": "16eebe3daf6c2c8a7969d25b2d7ab36c050232a18e88129f481af48bbd9b2f7b",
   "package_kind": "tool",
-  "release_version": "0.3.1",
+  "release_version": "0.3.2",
   "required_credentials": [],
   "schema_version": "1.0",
   "source": "coze"

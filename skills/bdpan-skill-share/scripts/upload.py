@@ -23,13 +23,13 @@ SHARE_DAYS = (0, 1, 7, 30)
 def install_step(*skills: str) -> str:
     """First step of every copyable prompt; the extension's prompts.js uses the same wording."""
     if len(skills) == 1:
-        heading = f'1. 如果还没有安装 {skills[0]} 技能，先从 git 仓库安装，安装后删除临时目录：'
+        heading = f'1. 先从 git 仓库安装或更新 {skills[0]} 技能（已是最新版会自动跳过），完成后删除临时目录：'
     else:
-        heading = f'1. 如果还没有安装 {"、".join(skills)} 技能，先从 git 仓库安装缺少的，安装后删除临时目录：'
+        heading = f'1. 先从 git 仓库安装或更新 {"、".join(skills)} 技能（已是最新版会自动跳过），完成后删除临时目录：'
     return '\n'.join([
         heading,
         f'   git clone --depth 1 {TOOL_SOURCE} "<临时目录>"',
-        *(f'   python3 "<临时目录>/skills/{skill}/scripts/install.py" install "<临时目录>/skills/{skill}" --targets claude'
+        *(f'   python3 "<临时目录>/skills/{skill}/scripts/install.py" install "<临时目录>/skills/{skill}" --targets claude --overwrite'
           for skill in skills),
         '   Codex 用 --targets codex；其他 AI 工具把 install 换成 export、--targets claude 换成 --skills-dir "<该工具的 Skills 目录>"（WorkBuddy 为 ~/.workbuddy/skills）。',
         '   Windows 用 py -3 代替 python3。',
